@@ -1,0 +1,8 @@
+# lean-input-audit target list
+# lines starting with "import" are imported by the probe; all other lines are
+# the qualified names to audit.
+
+import Omega
+
+main_result
+omega_reg_min_bound

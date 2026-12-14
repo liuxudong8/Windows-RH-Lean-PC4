@@ -1,0 +1,6 @@
+# What to audit. Comment with `#`. Put `import` lines first, then one name per line.
+#
+# import MyLib.Main
+#
+# my_main_theorem
+# MyLib.some_lemma

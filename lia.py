@@ -1,0 +1,254 @@
+#!/usr/bin/env python3
+"""lean-input-audit (lia) — inspect what a Lean theorem actually rests on.
+
+It does NOT check whether your theorem is true. It reports what the theorem
+leans on, and flags the ways an input can be worth nothing while the kernel
+still says yes:
+
+  reach    the target resolves, and the names in its statement resolve
+  shell    a definition named in the statement(s) is a degenerate constant
+           (:= 0, := True, trivial ...) — a placeholder posing as a structure
+  holes    axioms stand in for proofs, listed by name
+  native   how much is `native_decide` (computational trust, not assumption)
+  logic    propext / Classical.choice / Quot.sound, reported apart from holes
+
+Usage:
+    python lia.py                      # reads ./targets.txt
+    python lia.py -t path/to/targets.txt -o audit
+
+targets.txt (comments start with #):
+
+    import MyLib.Main
+
+    my_main_theorem
+    MyLib.some_lemma
+
+Requires Python 3.8+ and `lake` on PATH. Build the project first: `lake build`.
+"""
+
+import argparse
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+TEMPLATE = os.path.join(HERE, "probe.lean.tmpl")
+
+LOGIC = {"propext", "Classical.choice", "Quot.sound"}
+
+DEGENERATE = {"0", "1", "0.0", "1.0", "true", "false", "True", "False",
+              "trivial", "default", "()"}
+DEGENERATE_HEADS = ("Zero.zero", "One.one", "True.intro", "False.elim",
+                    "PUnit.unit", "default", "Inhabited.default")
+
+# `OfNat.ofNat.{0} Nat 0 (instOfNatNat 0)` — only the numerals 0 and 1 are
+# degenerate; `:= 759291598` is a legitimate anchor value, not a placeholder.
+OFNAT = re.compile(r"OfNat\.ofNat(?:\.\{\d+\})?\s+\S+\s+(\d+)")
+
+NATIVE_MARKERS = ("ofReduceBool", "ofReduceNat", "nativeDecide")
+
+
+def parse_targets(path):
+    imports, targets = [], []
+    with open(path, encoding="utf-8") as fh:
+        for raw in fh:
+            line = raw.strip()
+            if not line or line.startswith("#"):
+                continue
+            if line.startswith("import "):
+                imp = line[len("import "):].strip()
+                if imp and imp not in imports:
+                    imports.append(imp)
+            elif line not in targets:
+                targets.append(line)
+    return imports, targets
+
+
+def build_probe(imports, targets):
+    with open(TEMPLATE, encoding="utf-8") as fh:
+        body = fh.read()
+    body = body.replace("{{TARGETS}}", ", ".join("`" + t for t in targets))
+    return "".join("import %s\n" % m for m in imports) + "\n" + body
+
+
+def run_probe(probe_path):
+    try:
+        proc = subprocess.run(["lake", "env", "lean", probe_path],
+                              capture_output=True, text=True, timeout=1800)
+    except FileNotFoundError:
+        sys.exit("error: `lake` not found on PATH — install elan: "
+                 "https://github.com/leanprover/elan")
+    except subprocess.TimeoutExpired:
+        sys.exit("error: probe timed out after 30 min")
+    return proc.returncode, proc.stdout, proc.stderr
+
+
+def split_rec(parts):
+    """`LIA|tag|target|name|kind|len|body` -> (name, kind, len, body)."""
+    name = parts[3] if len(parts) > 3 else ""
+    kind = parts[4] if len(parts) > 4 else ""
+    length = int(parts[5]) if len(parts) > 5 and parts[5].isdigit() else 0
+    body = "|".join(parts[6:]) if len(parts) > 6 else ""
+    return (name, kind, length, body)
+
+
+def parse_probe(stdout):
+    out, cur = {}, None
+    for line in stdout.splitlines():
+        if not line.startswith("LIA|"):
+            continue
+        parts = line.split("|")
+        tag = parts[1] if len(parts) > 1 else ""
+        if tag == "T":
+            cur = parts[2]
+            out.setdefault(cur, {"missing": False, "axioms": [], "consts": []})
+        elif tag == "MISSING":
+            cur = parts[2]
+            rec = out.setdefault(cur, {"missing": False, "axioms": [], "consts": []})
+            rec["missing"] = True
+        elif tag in ("AX", "S") and cur:
+            out[cur]["axioms" if tag == "AX" else "consts"].append(split_rec(parts))
+    return out
+
+
+def norm(body):
+    return re.sub(r"\s+", "", body)
+
+
+def is_degenerate(length, body):
+    if length == 0:
+        return False
+    m = OFNAT.match(body.strip())          # needs the raw spacing of `… Nat 0 (…)`
+    if m:
+        return m.group(1) in ("0", "1")
+    b = norm(body)
+    if not b:
+        return False
+    if b in DEGENERATE or b.lower() in DEGENERATE:
+        return True
+    return any(b.startswith(h) for h in DEGENERATE_HEADS)
+
+
+def grade(rec):
+    if rec["missing"]:
+        return "fail", ["target does not resolve in this environment "
+                        "(wrong name, or the module was not built)"]
+
+    uniq = {c[0]: c for c in rec["consts"]}
+    axs = {a[0]: a for a in rec["axioms"]}
+
+    logic = [a for a in axs if a in LOGIC]
+    native = [a for a, v in axs.items() if any(m in a for m in NATIVE_MARKERS)]
+    holes = [a for a in axs if a not in LOGIC and a not in native]
+    shells = [c for c in uniq.values()
+              if c[1] in ("def", "opaque") and is_degenerate(c[2], c[3])]
+
+    notes = []
+    if shells:
+        notes.append("%d degenerate definition(s) named in the statement(s)" % len(shells))
+    if holes:
+        notes.append("%d axiom hole(s)" % len(holes))
+    if native:
+        notes.append("%d native_decide item(s)" % len(native))
+    if not notes:
+        notes.append("no axiom holes, no degenerate definitions in the statement")
+
+    verdict = "suspicious" if shells else ("open" if holes else "trusted")
+    rec.update(logic=sorted(logic), holes=sorted(holes), native=sorted(native),
+               shells=sorted(shells), stmt_consts=len(uniq))
+    return verdict, notes
+
+
+def write_report(rep, base):
+    with open(base + ".json", "w", encoding="utf-8") as fh:
+        json.dump(rep, fh, ensure_ascii=False, indent=2)
+
+    L = ["# lean-input-audit report", "",
+         "Generated %s · %d target(s) · `lia.py` v%s" %
+         (rep["generated"], len(rep["targets"]), rep["tool_version"]), "",
+         "> This report says what a theorem **rests on**. It does not say whether the",
+         "> theorem is true. `trusted` means only: no axiom holes, no degenerate",
+         "> definition named in the statement.", "",
+         "| target | verdict | holes | logic | native | degenerate defs |",
+         "|---|---|---|---|---|---|"]
+    order = {"fail": 0, "suspicious": 1, "open": 2, "trusted": 3}
+    for t in sorted(rep["targets"], key=lambda x: (order.get(x["verdict"], 9), x["name"])):
+        L.append("| `%s` | **%s** | %d | %d | %d | %d |" %
+                 (t["name"], t["verdict"], len(t.get("holes", [])),
+                  len(t.get("logic", [])), len(t.get("native", [])),
+                  len(t.get("shells", []))))
+    L.append("")
+
+    for t in rep["targets"]:
+        L += ["## `%s` — %s" % (t["name"], t["verdict"]), ""]
+        L += ["- " + n for n in t["notes"]]
+        if t.get("shells"):
+            L += ["", "**Degenerate definitions** — a constant where a structure was expected.", ""]
+            for (n, k, _l, b) in t["shells"]:
+                L.append("- `%s` (%s) contains `%s`" % (n, k, b[:140] or "<empty>"))
+        if t.get("holes"):
+            L += ["", "**Axiom holes** — each is a theorem not proved in this project.", ""]
+            L += ["- `%s`" % n for n in t["holes"]]
+        if t.get("native"):
+            L += ["", "**Computational trust** — accepted by evaluation, not by proof.", ""]
+            L.append("- %d `native_decide` item(s)" % len(t["native"]))
+        if t.get("logic"):
+            L += ["", "**Logic axioms** (expected, not counted as holes): "
+                  + ", ".join("`%s`" % n for n in t["logic"])]
+        L.append("")
+
+    with open(base + ".md", "w", encoding="utf-8") as fh:
+        fh.write("\n".join(L) + "\n")
+
+
+def main():
+    ap = argparse.ArgumentParser(
+        description="Audit what Lean theorems rest on. Does not check truth.")
+    ap.add_argument("-t", "--targets", default="targets.txt")
+    ap.add_argument("-o", "--out", default="audit-report")
+    ap.add_argument("--keep", action="store_true", help="keep the generated probe file")
+    args = ap.parse_args()
+
+    if not os.path.exists(args.targets):
+        sys.exit("error: %s not found" % args.targets)
+    imports, targets = parse_targets(args.targets)
+    if not targets:
+        sys.exit("error: no target names in %s" % args.targets)
+
+    probe_path = "_lia_probe.lean"
+    with open(probe_path, "w", encoding="utf-8") as fh:
+        fh.write(build_probe(imports, targets))
+
+    code, out, err = run_probe(probe_path)
+    if "LIA|END" not in out:
+        sys.stderr.write((err or out)[-4000:])
+        sys.exit("error: probe failed (exit %d) — is the project built? (`lake build`)" % code)
+
+    parsed = parse_probe(out)
+    rep = {"schema": "lia-report/0.1", "tool_version": "0.1",
+           "generated": time.strftime("%Y-%m-%dT%H:%M:%S"), "targets": []}
+    for t in targets:
+        rec = parsed.get(t, {"missing": True, "axioms": [], "consts": []})
+        verdict, notes = grade(rec)
+        rep["targets"].append({
+            "name": t, "verdict": verdict, "notes": notes,
+            "shells": rec.get("shells", []), "holes": rec.get("holes", []),
+            "native": rec.get("native", []), "logic": rec.get("logic", []),
+            "stmt_consts": rec.get("stmt_consts", 0),
+        })
+
+    write_report(rep, args.out)
+    if not args.keep and os.path.exists(probe_path):
+        os.remove(probe_path)
+
+    print("wrote %s.md / %s.json" % (args.out, args.out))
+    for t in rep["targets"]:
+        print("  %-44s %s" % (t["name"], t["verdict"]))
+    sys.exit(2 if any(t["verdict"] == "fail" for t in rep["targets"]) else 0)
+
+
+if __name__ == "__main__":
+    main()

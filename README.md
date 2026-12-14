@@ -1,0 +1,134 @@
+# lean-input-audit (`lia`)
+
+**In a world with too many proofs, this checks the inputs.**
+
+`lia` answers one question about any Lean 4 project: *what does this theorem
+actually rest on?* It does not decide whether the theorem is true — the kernel
+already does that. It reports the things a kernel cannot see: axiom holes,
+degenerate definitions posing as structure, computational trust, and names that
+do not resolve at all.
+
+```bash
+python lia.py -t targets.txt -o audit-report
+```
+
+Output: `audit-report.md` (human) and `audit-report.json` (machine), plus a
+non-zero exit code if any target fails to resolve.
+
+## Why
+
+A machine-checked proof can be worthless as *input* while still being true as a
+*derivation*. The failure modes are not exotic:
+
+- `def OmegaReg : Nat := 0` next to `axiom bound : 759291598 ≤ OmegaReg * Reg389`
+  — the kernel is happy, the chain is empty, and `#print axioms` looks clean.
+- an `axiom` standing where a proof was promised;
+- a name that silently changed meaning between versions;
+- `native_decide`, which is evaluation, not proof.
+
+None of these show up in "it compiles" or in a green CI badge. They show up when
+someone asks what the statement is *made of*.
+
+## Install
+
+Requirements: Python 3.8+, [elan](https://github.com/leanprover/elan) with `lake`
+and `lean` on `PATH`. No Python packages, no Mathlib version pinning: the probe
+imports only `Lean`, so it works with whatever toolchain your project already
+uses.
+
+```bash
+git clone https://github.com/liuxudong8/Windows-RH-Lean-PC4
+cd Windows-RH-Lean-PC4
+cp lia.py probe.lean.tmpl /path/to/your/project/     # or keep it outside and use -t
+```
+
+## Use
+
+1. Build your project first, so its `.olean` files exist:
+
+   ```bash
+   lake build
+   ```
+
+2. Write `targets.txt` — `import` lines first, then one name per line:
+
+   ```
+   import MyLib.Main
+
+   my_main_theorem
+   MyLib.some_lemma
+   ```
+
+3. Run it from your project root:
+
+   ```bash
+   python lia.py -t targets.txt -o audit-report
+   ```
+
+Options: `-t/--targets` (default `targets.txt`), `-o/--out` (default
+`audit-report`), `--keep` (keep the generated `_lia_probe.lean`).
+
+## What it reports
+
+For each target:
+
+| verdict | meaning |
+|---|---|
+| `trusted` | no axiom holes, no degenerate definition named in the statement |
+| `open` | the statement is made of real structure, but axioms stand in for proofs |
+| `suspicious` | a definition named in the statement is a placeholder (`:= 0`, `:= True`, …) |
+| `fail` | the name does not resolve in this environment |
+
+and, per target: the axiom holes **by name**, how many are `native_decide`
+(computational trust), and which logic axioms are used (`propext`,
+`Classical.choice`, `Quot.sound` — reported separately, since they are the
+ordinary cost of doing mathematics, not a hole).
+
+```
+| target        | verdict    | holes | logic | native | degenerate defs |
+|---------------|------------|-------|-------|--------|-----------------|
+| main_result   | suspicious | 1     | 2     | 0      | 1               |
+```
+
+## Try the demos
+
+```bash
+cd examples/omega_shell
+lake build
+python ../../lia.py -t targets.txt -o audit-report
+```
+
+`examples/omega_shell` is the exact accident this tool exists to catch: a
+degenerate `OmegaReg := 0`, an axiom, a theorem that derives `False`. The report
+names `OmegaReg` and says `suspicious`. `examples/clean` is the healthy control:
+real definitions, real proofs, `trusted`.
+
+## Honest boundaries
+
+- **It audits inputs, not truths.** `trusted` means *this statement is not built
+  out of placeholders and nothing was asserted* — it does not mean the theorem is
+  interesting, correct in intent, or faithful to the informal claim.
+- **Shell detection covers the statement, not the whole proof body.** A
+  degenerate definition buried deep inside a proof is not reported; the ones that
+  matter are the ones the statement names.
+- **Axiom holes are local to your project.** An axiom that *is* a published
+  theorem is still reported as a hole — that is the point: it is where your
+  assurance ends and someone else's begins. Deciding whether the cited theorem is
+  real is a human job.
+- **Definitions are judged by shape, not by intent.** `:= 0` is flagged even when
+  0 is the mathematically right value. Read the flag, then judge.
+- **Name resolution is environment-local.** A name that resolves here may mean
+  something else elsewhere; the report is only valid for the commit you ran it on.
+
+## Files
+
+```
+lia.py            the tool (Python 3, stdlib only)
+probe.lean.tmpl   the Lean probe template (imports Lean only)
+targets.txt       what to audit
+examples/         omega_shell (catches a shell) and clean (healthy control)
+```
+
+## License
+
+MIT. See `LICENSE`.

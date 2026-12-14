@@ -1,0 +1,54 @@
+{
+  "schema": "lia-report/0.1",
+  "tool_version": "0.1",
+  "generated": "2026-12-14T10:00:38",
+  "targets": [
+    {
+      "name": "main_result",
+      "verdict": "suspicious",
+      "notes": [
+        "1 degenerate definition(s) named in the statement(s)",
+        "1 axiom hole(s)"
+      ],
+      "shells": [
+        [
+          "OmegaReg",
+          "def",
+          38,
+          "OfNat.ofNat.{0} Nat 0 (instOfNatNat 0)"
+        ]
+      ],
+      "holes": [
+        "omega_reg_min_bound"
+      ],
+      "native": [],
+      "logic": [
+        "Quot.sound",
+        "propext"
+      ],
+      "stmt_consts": 15
+    },
+    {
+      "name": "omega_reg_min_bound",
+      "verdict": "suspicious",
+      "notes": [
+        "1 degenerate definition(s) named in the statement(s)",
+        "1 axiom hole(s)"
+      ],
+      "shells": [
+        [
+          "OmegaReg",
+          "def",
+          38,
+          "OfNat.ofNat.{0} Nat 0 (instOfNatNat 0)"
+        ]
+      ],
+      "holes": [
+        "omega_reg_min_bound"
+      ],
+      "native": [],
+      "logic": [],
+      "stmt_consts": 10
+    }
+  ]
+}

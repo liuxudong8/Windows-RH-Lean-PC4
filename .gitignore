@@ -1,0 +1,10 @@
+# generated probe
+_lia_probe.lean
+
+# lake build artefacts (examples are built locally, not committed)
+.lake/
+**/.lake/
+
+# python
+__pycache__/
+*.pyc

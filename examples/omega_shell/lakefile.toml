@@ -1,0 +1,6 @@
+name = "omega_shell"
+version = "0.1.0"
+defaultTargets = ["Omega"]
+
+[[lean_lib]]
+name = "Omega"

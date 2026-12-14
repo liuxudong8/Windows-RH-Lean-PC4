@@ -1,0 +1,31 @@
+{
+  "schema": "lia-report/0.1",
+  "tool_version": "0.1",
+  "generated": "2026-12-14T10:00:51",
+  "targets": [
+    {
+      "name": "area_pos",
+      "verdict": "trusted",
+      "notes": [
+        "no axiom holes, no degenerate definitions in the statement"
+      ],
+      "shells": [],
+      "holes": [],
+      "native": [],
+      "logic": [],
+      "stmt_consts": 10
+    },
+    {
+      "name": "area_value",
+      "verdict": "trusted",
+      "notes": [
+        "no axiom holes, no degenerate definitions in the statement"
+      ],
+      "shells": [],
+      "holes": [],
+      "native": [],
+      "logic": [],
+      "stmt_consts": 9
+    }
+  ]
+}

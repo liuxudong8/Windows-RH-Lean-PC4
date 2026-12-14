@@ -1,0 +1,35 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "lia-report/0.1",
+  "type": "object",
+  "required": ["schema", "tool_version", "generated", "targets"],
+  "properties": {
+    "schema": { "const": "lia-report/0.1" },
+    "tool_version": { "type": "string" },
+    "generated": { "type": "string" },
+    "targets": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "verdict", "notes", "shells", "holes", "native", "logic"],
+        "properties": {
+          "name": { "type": "string" },
+          "verdict": { "enum": ["trusted", "open", "suspicious", "fail"] },
+          "notes": { "type": "array", "items": { "type": "string" } },
+          "shells": {
+            "description": "definitions named in the statement(s) whose body is a placeholder",
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": [{ "type": "string" }, { "type": "string" }, { "type": "integer" }, { "type": "string" }]
+            }
+          },
+          "holes": { "type": "array", "items": { "type": "string" } },
+          "native": { "type": "array", "items": { "type": "string" } },
+          "logic": { "type": "array", "items": { "type": "string" } },
+          "stmt_consts": { "type": "integer" }
+        }
+      }
+    }
+  }
+}
