@@ -15,13 +15,7 @@ still says yes:
 Usage:
     python lia.py                      # reads ./targets.txt
     python lia.py -t path/to/targets.txt -o audit
-
-targets.txt (comments start with #):
-
-    import MyLib.Main
-
-    my_main_theorem
-    MyLib.some_lemma
+    python lia.py --self-test          # build a throwaway shell project and audit it
 
 Requires Python 3.8+ and `lake` on PATH. Build the project first: `lake build`.
 """
@@ -30,8 +24,10 @@ import argparse
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -49,6 +45,23 @@ DEGENERATE_HEADS = ("Zero.zero", "One.one", "True.intro", "False.elim",
 OFNAT = re.compile(r"OfNat\.ofNat(?:\.\{\d+\})?\s+\S+\s+(\d+)")
 
 NATIVE_MARKERS = ("ofReduceBool", "ofReduceNat", "nativeDecide")
+
+DEFAULT_TOOLCHAIN = "leanprover/lean4:v4.33.1"
+
+# The accident this tool exists to catch. Kept here so `--self-test` never
+# depends on the files in examples/.
+SHELL_SRC = """\
+def OmegaReg : Nat := 0
+def Reg389 : Nat := 759291598
+
+axiom omega_reg_min_bound : 759291598 ≤ OmegaReg * Reg389
+
+theorem main_result : False := by
+  have h : 759291598 ≤ 0 := by simpa [OmegaReg, Reg389] using omega_reg_min_bound
+  omega
+
+theorem healthy : 2 + 2 = 4 := rfl
+"""
 
 
 def parse_targets(path):
@@ -74,10 +87,10 @@ def build_probe(imports, targets):
     return "".join("import %s\n" % m for m in imports) + "\n" + body
 
 
-def run_probe(probe_path):
+def run_probe(probe_path, cwd="."):
     try:
-        proc = subprocess.run(["lake", "env", "lean", probe_path],
-                              capture_output=True, text=True, timeout=1800)
+        proc = subprocess.run(["lake", "env", "lean", os.path.basename(probe_path)],
+                              cwd=cwd, capture_output=True, text=True, timeout=1800)
     except FileNotFoundError:
         sys.exit("error: `lake` not found on PATH — install elan: "
                  "https://github.com/leanprover/elan")
@@ -204,25 +217,15 @@ def write_report(rep, base):
         fh.write("\n".join(L) + "\n")
 
 
-def main():
-    ap = argparse.ArgumentParser(
-        description="Audit what Lean theorems rest on. Does not check truth.")
-    ap.add_argument("-t", "--targets", default="targets.txt")
-    ap.add_argument("-o", "--out", default="audit-report")
-    ap.add_argument("--keep", action="store_true", help="keep the generated probe file")
-    args = ap.parse_args()
-
-    if not os.path.exists(args.targets):
-        sys.exit("error: %s not found" % args.targets)
-    imports, targets = parse_targets(args.targets)
-    if not targets:
-        sys.exit("error: no target names in %s" % args.targets)
-
-    probe_path = "_lia_probe.lean"
+def audit(targets_path, out_base, keep=False, cwd="."):
+    """Run the whole pipeline in `cwd` and return the report dict."""
+    imports, targets = parse_targets(targets_path)
+    probe_name = "_lia_probe.lean"
+    probe_path = os.path.join(cwd, probe_name)
     with open(probe_path, "w", encoding="utf-8") as fh:
         fh.write(build_probe(imports, targets))
 
-    code, out, err = run_probe(probe_path)
+    code, out, err = run_probe(probe_path, cwd)
     if "LIA|END" not in out:
         sys.stderr.write((err or out)[-4000:])
         sys.exit("error: probe failed (exit %d) — is the project built? (`lake build`)" % code)
@@ -240,9 +243,108 @@ def main():
             "stmt_consts": rec.get("stmt_consts", 0),
         })
 
-    write_report(rep, args.out)
-    if not args.keep and os.path.exists(probe_path):
+    write_report(rep, os.path.join(cwd, out_base))
+    if not keep and os.path.exists(probe_path):
         os.remove(probe_path)
+    return rep
+
+
+def detect_toolchain():
+    env = os.environ.get("LIA_TOOLCHAIN")
+    if env:
+        return env
+    try:
+        out = subprocess.run(["lean", "--version"], capture_output=True,
+                             text=True, timeout=120).stdout
+        m = re.search(r"version (\d+\.\d+\.\d+(?:-[\w.]+)?)", out)
+        if m:
+            return "leanprover/lean4:v" + m.group(1)
+    except Exception:
+        pass
+    return DEFAULT_TOOLCHAIN
+
+
+def self_test():
+    """Build a throwaway project containing a known shell, audit it, judge it.
+
+    Proves the toolchain works end to end on *this* machine, without needing a
+    Lean project of your own. Exit 0 = the tool can see; exit 1 = it cannot.
+    """
+    print("lean-input-audit self-test")
+    toolchain = detect_toolchain()
+    print("  toolchain: %s" % toolchain)
+
+    tmp = tempfile.mkdtemp(prefix="lia-selftest-")
+    try:
+        with open(os.path.join(tmp, "lean-toolchain"), "w", encoding="utf-8") as fh:
+            fh.write(toolchain)
+        with open(os.path.join(tmp, "lakefile.toml"), "w", encoding="utf-8") as fh:
+            fh.write('name = "selftest"\ndefaultTargets = ["Shell"]\n\n'
+                     '[[lean_lib]]\nname = "Shell"\n')
+        with open(os.path.join(tmp, "Shell.lean"), "w", encoding="utf-8") as fh:
+            fh.write(SHELL_SRC)
+        with open(os.path.join(tmp, "targets.txt"), "w", encoding="utf-8") as fh:
+            fh.write("import Shell\n\nmain_result\nhealthy\ndefinitely_not_a_name\n")
+
+        t0 = time.time()
+        proc = subprocess.run(["lake", "build"], cwd=tmp, capture_output=True,
+                              text=True, timeout=1800)
+        if proc.returncode != 0:
+            sys.stderr.write((proc.stdout + proc.stderr)[-3000:])
+            print("\nFAIL: `lake build` failed in a scratch project")
+            return 1
+        print("  built scratch shell project in %.1fs" % (time.time() - t0))
+
+        try:
+            rep = audit(os.path.join(tmp, "targets.txt"), "selftest-report", cwd=tmp)
+        except SystemExit as exc:                     # probe itself failed to run
+            print("\nFAIL: %s" % exc)
+            return 1
+
+        by = {t["name"]: t for t in rep["targets"]}
+        checks = []
+
+        shell_hit = any(s[0].endswith("OmegaReg") for s in by["main_result"]["shells"])
+        checks.append(("shell detected  main_result -> suspicious",
+                       by["main_result"]["verdict"] == "suspicious" and shell_hit))
+        checks.append(("hole detached   main_result lists omega_reg_min_bound",
+                       "omega_reg_min_bound" in by["main_result"]["holes"]))
+        checks.append(("healthy clean   healthy -> trusted",
+                       by["healthy"]["verdict"] == "trusted"))
+        checks.append(("reach gate      bogus name -> fail",
+                       by["definitely_not_a_name"]["verdict"] == "fail"))
+
+        print()
+        for label, ok in checks:
+            print("  [%s] %s" % ("PASS" if ok else "FAIL", label))
+        bad = [c for c in checks if not c[1]]
+        if bad:
+            print("\nFAIL: %d check(s) did not hold — the tool is not seeing what it claims."
+                  % len(bad))
+            return 1
+        print("\nPASS: %d/%d checks — the tool builds a probe, audits it, and reports "
+              "the shell it should." % (len(checks), len(checks)))
+        return 0
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+def main():
+    ap = argparse.ArgumentParser(
+        description="Audit what Lean theorems rest on. Does not check truth.")
+    ap.add_argument("-t", "--targets", default="targets.txt")
+    ap.add_argument("-o", "--out", default="audit-report")
+    ap.add_argument("--keep", action="store_true", help="keep the generated probe file")
+    ap.add_argument("--self-test", action="store_true",
+                    help="build a scratch shell project and audit it (no project needed)")
+    args = ap.parse_args()
+
+    if args.self_test:
+        sys.exit(self_test())
+
+    if not os.path.exists(args.targets):
+        sys.exit("error: %s not found" % args.targets)
+    rep = audit(args.targets, args.out, keep=args.keep)
 
     print("wrote %s.md / %s.json" % (args.out, args.out))
     for t in rep["targets"]:

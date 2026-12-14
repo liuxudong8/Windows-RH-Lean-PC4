@@ -2,7 +2,17 @@
 
 **在证明过剩的世界里，提供检验。**
 
+[![self-test](https://github.com/liuxudong8/Windows-RH-Lean-PC4/actions/workflows/self-test.yml/badge.svg?branch=main)](https://github.com/liuxudong8/Windows-RH-Lean-PC4/actions/workflows/self-test.yml)
+
 `lia` 对一个 Lean 4 项目只问一件事：**这条定理到底靠什么站着？** 它不判定定理真假——内核已经判了。它报告内核看不见的东西：axiom 洞、伪装成结构的退化定义、计算信任、以及根本解析不到的名字。
+
+```bash
+git clone https://github.com/liuxudong8/Windows-RH-Lean-PC4
+cd Windows-RH-Lean-PC4
+python lia.py --self-test        # 首次约 1 分钟（会下载一个 Lean 工具链）
+```
+
+如果打印出 `PASS: 4/4 checks`，说明这个工具在你机器上**看得见**。这个结论不依赖我们任何文件：自检会现造一个已知含空壳的 Lean 工程，审它，并要求空壳被点名。
 
 ```bash
 python lia.py -t targets.txt -o audit-report
@@ -74,6 +84,14 @@ python ../../lia.py -t targets.txt -o audit-report
 - **axiom 洞是"你项目内"的洞。** 一条 axiom 即使本身就是已发表的定理，也照样报为洞——这正是要点：那里是你的保证结束、别人的保证开始的地方。引用的定理究竟是不是真的，是人的工作。
 - **定义按形状判，不按意图判。** 即使 0 是数学上正确的值，`:= 0` 也会被标出来。看标，然后自己判。
 - **名字解析是环境局部的。** 报告只对本次运行的那个提交有效。
+
+## 已验证与未验证
+
+每次推送由 CI 验证：自检四项（点名空壳、剥离 axiom 洞、健康目标判 trusted、假名字判 fail），加上两个零依赖示例，覆盖 Python 3.9 与 3.12。
+
+人工验证过一次：探针在 Lean **v4.32.0 / v4.33.1 / v4.34.0-rc2** 上编译通过。更早或更晚的工具链未测——探针用到少量 `Lean` 内部 API（`collectAxioms`、`ConstantInfo`、`Expr.getUsedConstants`），发行版之间会漂。
+
+**未在干净机器上验证**：`examples/clean_mathlib`。它提交的 `lake-manifest.json` 钉住了 Mathlib 的某个提交，但 Mathlib 是数 GB 的下载，首次构建要编约 640 个模块（或先 `lake exe cache get` 取缓存 olean）。把那个示例当成"做过一遍的样本"，不要当成保证顺滑的首次体验。
 
 ## 许可
 

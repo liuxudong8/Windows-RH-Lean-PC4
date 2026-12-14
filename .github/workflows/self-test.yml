@@ -1,0 +1,99 @@
+name: self-test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  audit:
+    name: audit (python ${{ matrix.python-version }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.9", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Install elan (Lean toolchain manager)
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh \
+            | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+
+      # The point of this job: the tool must prove it can *see*, on a machine
+      # that has never seen this project. No project of ours is trusted here.
+      - name: Self-test (builds a throwaway shell project and audits it)
+        run: python lia.py --self-test
+
+      - name: Example that catches a shell
+        working-directory: examples/omega_shell
+        run: |
+          lake build
+          python ../../lia.py -t targets.txt -o audit-report
+          python - <<'PY'
+          import json
+          v = {t["name"]: t for t in json.load(open("audit-report.json"))["targets"]}
+          assert v["main_result"]["verdict"] == "suspicious", v["main_result"]["verdict"]
+          assert any(s[0].endswith("OmegaReg") for s in v["main_result"]["shells"]), "shell not named"
+          print("omega_shell: shell caught, OmegaReg named")
+          PY
+
+      - name: Example that stays clean
+        working-directory: examples/clean
+        run: |
+          lake build
+          python ../../lia.py -t targets.txt -o audit-report
+          python - <<'PY'
+          import json
+          v = {t["name"]: t["verdict"] for t in json.load(open("audit-report.json"))["targets"]}
+          assert v == {"area_pos": "trusted", "area_value": "trusted"}, v
+          print("clean: both targets trusted")
+          PY
+
+      - name: Upload reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: audit-reports-${{ matrix.python-version }}
+          path: |
+            examples/**/audit-report.md
+            examples/**/audit-report.json
+          retention-days: 7
+
+  mathlib:
+    # Heavy and manual only: pulls Mathlib at a pinned commit. Kept out of the
+    # badge path on purpose — a red heavy job must not hide a broken tool.
+    name: mathlib example (manual)
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install elan
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh \
+            | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Build Mathlib closure and audit real theorems
+        working-directory: examples/clean_mathlib
+        run: |
+          lake build CleanMathlib
+          python ../../lia.py -t targets.txt -o audit-report
+          python - <<'PY'
+          import json
+          v = {t["name"]: t["verdict"] for t in json.load(open("audit-report.json"))["targets"]}
+          assert v["Nat.exists_infinite_primes"] == "trusted", v
+          print("clean_mathlib: real Mathlib theorems trusted")
+          PY

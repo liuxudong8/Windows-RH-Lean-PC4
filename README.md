@@ -2,11 +2,23 @@
 
 **In a world with too many proofs, this checks the inputs.**
 
+[![self-test](https://github.com/liuxudong8/Windows-RH-Lean-PC4/actions/workflows/self-test.yml/badge.svg?branch=main)](https://github.com/liuxudong8/Windows-RH-Lean-PC4/actions/workflows/self-test.yml)
+
 `lia` answers one question about any Lean 4 project: *what does this theorem
 actually rest on?* It does not decide whether the theorem is true — the kernel
 already does that. It reports the things a kernel cannot see: axiom holes,
 degenerate definitions posing as structure, computational trust, and names that
 do not resolve at all.
+
+```bash
+git clone https://github.com/liuxudong8/Windows-RH-Lean-PC4
+cd Windows-RH-Lean-PC4
+python lia.py --self-test        # ~1 min first time (downloads a Lean toolchain)
+```
+
+If that prints `PASS: 4/4 checks`, the tool can see on your machine. Nothing of
+ours is trusted for that verdict: the self-test writes a throwaway Lean project
+containing a known shell, audits it, and requires the shell to be named.
 
 ```bash
 python lia.py -t targets.txt -o audit-report
@@ -66,7 +78,11 @@ cp lia.py probe.lean.tmpl /path/to/your/project/     # or keep it outside and us
    ```
 
 Options: `-t/--targets` (default `targets.txt`), `-o/--out` (default
-`audit-report`), `--keep` (keep the generated `_lia_probe.lean`).
+`audit-report`), `--keep` (keep the generated `_lia_probe.lean`),
+`--self-test` (no project needed — build a scratch shell and audit it).
+
+`LIA_TOOLCHAIN=leanprover/lean4:v4.33.1` forces the toolchain the self-test uses;
+otherwise it copies whatever `lean --version` reports.
 
 ## What it reports
 
@@ -132,11 +148,29 @@ Two healthy controls:
 ## Files
 
 ```
-lia.py            the tool (Python 3, stdlib only)
-probe.lean.tmpl   the Lean probe template (imports Lean only)
-targets.txt       what to audit (template)
-examples/         omega_shell (catches a shell), clean (no deps), clean_mathlib (real Mathlib)
+lia.py               the tool (Python 3, stdlib only)
+probe.lean.tmpl      the Lean probe template (imports Lean only)
+targets.txt          what to audit (template)
+examples/            omega_shell (catches a shell), clean (no deps), clean_mathlib (real Mathlib)
+.github/workflows/   self-test on ubuntu, python 3.9 / 3.12
 ```
+
+## What is verified, and what is not
+
+Verified by CI on every push: the self-test (shell named, hole detached,
+healthy target clean, bogus name rejected) plus both dependency-free examples,
+on Python 3.9 and 3.12.
+
+Verified by hand, once: the probe compiles against Lean **v4.32.0, v4.33.1 and
+v4.34.0-rc2**. Earlier or later toolchains are untested — the probe uses a small
+set of `Lean` internals (`collectAxioms`, `ConstantInfo`, `Expr.getUsedConstants`)
+that can move between releases.
+
+Not verified on a clean machine: `examples/clean_mathlib`. Its committed
+`lake-manifest.json` pins Mathlib at a specific commit, but Mathlib is a
+multi-gigabyte download and the first build compiles ~640 modules (or fetches
+cached oleans with `lake exe cache get`). Treat that example as a worked sample,
+not as a guaranteed-smooth first experience.
 
 ## License
 
