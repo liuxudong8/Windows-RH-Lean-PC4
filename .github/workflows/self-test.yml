@@ -68,6 +68,27 @@ jobs:
             examples/**/audit-report.json
           retention-days: 7
 
+      # A detector that cannot fail is not a detector. Break the shell check on
+      # purpose and require the self-test to notice.
+      - name: Mutation check (broken detector must be caught)
+        run: |
+          mkdir -p /tmp/mut && cp lia.py probe.lean.tmpl /tmp/mut/
+          python - <<'PY'
+          import pathlib
+          p = pathlib.Path("/tmp/mut/lia.py")
+          s = p.read_text()
+          old = "def is_degenerate(length, body):\n    if length == 0:"
+          assert old in s, "mutation target moved — update this step"
+          p.write_text(s.replace(old, "def is_degenerate(length, body):\n    return False\n    if length == 0:"))
+          PY
+          cd /tmp/mut
+          if python lia.py --self-test; then
+            echo "::error::self-test passed a deliberately broken detector"
+            exit 1
+          else
+            echo "mutation caught: the self-test refuses a blind detector"
+          fi
+
   mathlib:
     # Heavy and manual only: pulls Mathlib at a pinned commit. Kept out of the
     # badge path on purpose — a red heavy job must not hide a broken tool.
