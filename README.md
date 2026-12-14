@@ -122,10 +122,35 @@ and, per target: the axiom holes **by name**, how many are `native_decide`
 ordinary cost of doing mathematics, not a hole).
 
 ```
-| target        | verdict    | holes | logic | native | degenerate defs |
-|---------------|------------|-------|-------|--------|-----------------|
-| main_result   | suspicious | 1     | 2     | 0      | 1               |
+| target        | verdict    | holes | unpinned | logic | native | degenerate defs |
+|---------------|------------|-------|----------|-------|--------|-----------------|
+| main_result   | suspicious | 1     | 0        | 2     | 0      | 1               |
 ```
+
+### A fourth kind of dependency: objects nothing pins down
+
+An axiom whose type is not a proposition declares an *object*: `axiom L : ℝ → ℝ`,
+`axiom ShaCorank (E : Type) (p : ℕ) : ℕ`. Such a declaration is harmless when
+another axiom states an equation about it — `L 1 = 2 * ∑ f n` is what makes `L` a
+particular function rather than an arbitrary one. Without such an equation the
+symbol could be `x ↦ 0`, and every theorem about it holds just as well for `x ↦ 0`.
+
+The report names these in their own column and their own section, with `fn` for a
+function or operator and `obj` for a value. Two routes are covered: an unpinned
+object in the proof's axiom closure, and an unpinned object **named by the statement
+itself**. The second route is the one that matters in practice — a target that *is*
+an axiom has nothing in its closure but itself, so the only evidence is its statement.
+
+Pinning is decided by the head constant on each side of an equation, not by "the
+name occurs somewhere in an equation". `L 1 != 0` (which elaborates to
+`(bne (L 1) 0) = true`) mentions `L` and fixes none of its values; it is reported
+as unpinned. An equation `L = fun _ => 0` or `L 1 = 2 * s` pins `L`.
+
+This distinction is what separates a formalization that has a *proof* debt from one
+that has an *object* debt. In a curve formalization, for instance, one L-function may
+be pinned by a truncated-series identity (so its statements are about a specific
+function) while a second one is a bare `ℝ → ℝ` symbol (so its statements are about
+nothing in particular). Same verdict `open`, different work required to close it.
 
 ## Try the demos
 
@@ -157,6 +182,12 @@ Two healthy controls:
 - **Shell detection covers the statement, not the whole proof body.** A
   degenerate definition buried deep inside a proof is not reported; the ones that
   matter are the ones the statement names.
+- **Pinning is one hop, and syntactic.** An object counts as pinned when an
+  equation names it at the head of a side, plus one hop through the definitions
+  that equation names. A chain of three definitions ending in an arbitrary symbol
+  is reported as pinned at the first hop; a cleverer encoding of the same debt
+  (an object hidden in a `structure`, a `noncomputable def` that is really a
+  `sorry`-free placeholder) is not seen.
 - **Axiom holes are local to your project.** An axiom that *is* a published
   theorem is still reported as a hole — that is the point: it is where your
   assurance ends and someone else's begins. Deciding whether the cited theorem is
@@ -179,13 +210,13 @@ examples/            omega_shell (catches a shell), clean (no deps), clean_mathl
 
 ## What is verified, and what is not
 
-Verified by CI on every push: the self-test (shell named, hole detached, healthy target clean, bogus name rejected, native counted as native) plus both dependency-free examples,
+Verified by CI on every push: the self-test (shell named, hole detached, healthy target clean, bogus name rejected, native counted as native, unpinned object named, pinned object *not* named) plus both dependency-free examples and one discovery run that supplies no names at all,
 on Python 3.10 and 3.12.
 
 Verified by hand, once: the probe compiles against Lean **v4.32.0, v4.33.1 and
 v4.34.0-rc2**. Earlier or later toolchains are untested — the probe uses a small
-set of `Lean` internals (`collectAxioms`, `ConstantInfo`, `Expr.getUsedConstants`)
-that can move between releases.
+set of `Lean` internals (`collectAxioms`, `ConstantInfo`, `Expr.getUsedConstants`,
+`Lean.Meta.isProp`) that can move between releases.
 
 Not verified on a clean machine: `examples/clean_mathlib`. Its committed
 `lake-manifest.json` pins Mathlib at a specific commit, but Mathlib is a

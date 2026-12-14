@@ -1,7 +1,7 @@
 {
-  "schema": "lia-report/0.1",
-  "tool_version": "0.1",
-  "generated": "2026-12-14T10:00:38",
+  "schema": "lia-report/0.2",
+  "tool_version": "0.2",
+  "generated": "2026-12-14T18:26:26",
   "targets": [
     {
       "name": "main_result",
@@ -21,6 +21,7 @@
       "holes": [
         "omega_reg_min_bound"
       ],
+      "unpinned": [],
       "native": [],
       "logic": [
         "Quot.sound",
@@ -46,6 +47,7 @@
       "holes": [
         "omega_reg_min_bound"
       ],
+      "unpinned": [],
       "native": [],
       "logic": [],
       "stmt_consts": 10

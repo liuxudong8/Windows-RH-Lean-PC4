@@ -1,7 +1,7 @@
 {
-  "schema": "lia-report/0.1",
-  "tool_version": "0.1",
-  "generated": "2026-12-14T12:02:04",
+  "schema": "lia-report/0.2",
+  "tool_version": "0.2",
+  "generated": "2026-12-14T18:26:45",
   "targets": [
     {
       "name": "prime_two_le",
@@ -11,6 +11,7 @@
       ],
       "shells": [],
       "holes": [],
+      "unpinned": [],
       "native": [],
       "logic": [
         "propext"
@@ -25,6 +26,7 @@
       ],
       "shells": [],
       "holes": [],
+      "unpinned": [],
       "native": [],
       "logic": [
         "Classical.choice",
@@ -41,6 +43,7 @@
       ],
       "shells": [],
       "holes": [],
+      "unpinned": [],
       "native": [],
       "logic": [
         "propext"
@@ -55,6 +58,7 @@
       ],
       "shells": [],
       "holes": [],
+      "unpinned": [],
       "native": [],
       "logic": [
         "Classical.choice",

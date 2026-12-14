@@ -40,6 +40,103 @@ def liaTypeConsts (env : Environment) (tag : String) (t : Name) (e : Expr) : Com
   for c in e.getUsedConstants do
     IO.println s!"LIA|{tag}|{t}|{c}|{liaDesc env c}"
 
+/-! ## Object declarations that nothing pins down
+
+An axiom whose type is not a proposition declares an object: a function like
+`Real → Real`, an operator like `Type → Nat → Nat`, or a bare value. Such a
+declaration is harmless when some *other* axiom states an equation about it —
+that equation is what makes it a specific object rather than an arbitrary one.
+Without one, the declaration could be anything, and every theorem about it is a
+theorem about an arbitrary symbol.
+
+Pinned = named by the statement of some axiom whose statement is an equation,
+or by a definition that such an equality names (one hop). Everything else that
+declares an object is reported. -/
+
+/-- Peel leading foralls / Pis. -/
+def liaPeel (e : Expr) : Expr :=
+  match e with
+  | .forallE _ _ b _ => liaPeel b
+  | _ => e
+
+/-- `true` when the type is an arrow / Pi type (a function or operator). -/
+def liaIsArrow (e : Expr) : Bool :=
+  match e with
+  | .forallE _ _ _ _ => true
+  | _ => false
+
+partial def liaSpineHead (e : Expr) : Option Name :=
+  match e with
+  | .app f _ => liaSpineHead f
+  | .const n _ => some n
+  | _ => none
+
+/-- `true` when the statement is literally an equation `lhs = rhs`. -/
+def liaIsEqStmt (e : Expr) : Bool :=
+  match liaSpineHead (liaPeel e) with
+  | some `Eq => true
+  | _ => false
+
+/-- Peel an application spine into its head and arguments. -/
+partial def liaUnapp (e : Expr) : Expr × Array Expr :=
+  match e with
+  | .app f a => let (h, as) := liaUnapp f; (h, as.push a)
+  | _ => (e, #[])
+
+/-- The constants an equation actually *determines*: the head constants of its
+two sides. A statement like `(f 1 != 0) = true` mentions `f` but says nothing
+about its values — `f` is not pinned by it. -/
+def liaPinHeads (e : Expr) : Array Name :=
+  let (h, as) := liaUnapp (liaPeel e)
+  match h with
+  | .const `Eq _ =>
+    if as.size ≥ 2 then
+      let sides := #[as[as.size - 2]!, as[as.size - 1]!]
+      sides.filterMap liaSpineHead
+    else #[]
+  | _ => #[]
+
+run_cmd do
+  let env ← getEnv
+
+  -- Which declarations are propositions? Decided by inference, not by syntax:
+  -- a statement like `759291598 ≤ OmegaReg * Reg389` is an `LE.le` application,
+  -- not a `Sort`, and only the type tells you it is a proposition.
+  let propAx ← liftTermElabM do
+    let mut s : NameSet := {}
+    for (n, ci) in env.constants.toList do
+      match ci with
+      | .axiomInfo v =>
+        if (← Lean.Meta.isProp v.type) then s := s.insert n
+      | _ => pure ()
+    return s
+
+  let mut pinned : NameSet := {}
+  for (_, ci) in env.constants.toList do
+    match ci with
+    | .axiomInfo v =>
+      if liaIsEqStmt v.type then
+        for c in liaPinHeads v.type do
+          pinned := pinned.insert c
+    | _ => pure ()
+  let mut hop : Array Name := #[]
+  for c in pinned.toArray do
+    match env.find? c with
+    | some ci =>
+      for d in ci.type.getUsedConstants do hop := hop.push d
+      match ci.value? true with
+      | some v => for d in v.getUsedConstants do hop := hop.push d
+      | none => pure ()
+    | none => pure ()
+  for d in hop do
+    pinned := pinned.insert d
+  for (n, ci) in env.constants.toList do
+    match ci with
+    | .axiomInfo v =>
+      if !propAx.contains n && !pinned.contains n then
+        IO.println s!"LIA|UNPINNED|{n}|{if liaIsArrow v.type then "fn" else "obj"}"
+    | _ => pure ()
+
 run_cmd do
   let env ← getEnv
   let targets : Array Name := #[{{TARGETS}}]

@@ -1,17 +1,17 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "title": "lia-report/0.1",
+  "title": "lia-report/0.2",
   "type": "object",
   "required": ["schema", "tool_version", "generated", "targets"],
   "properties": {
-    "schema": { "const": "lia-report/0.1" },
+    "schema": { "const": "lia-report/0.2" },
     "tool_version": { "type": "string" },
     "generated": { "type": "string" },
     "targets": {
       "type": "array",
       "items": {
         "type": "object",
-        "required": ["name", "verdict", "notes", "shells", "holes", "native", "logic"],
+        "required": ["name", "verdict", "notes", "shells", "holes", "unpinned", "native", "logic"],
         "properties": {
           "name": { "type": "string" },
           "verdict": { "enum": ["trusted", "open", "suspicious", "fail"] },
@@ -25,6 +25,14 @@
             }
           },
           "holes": { "type": "array", "items": { "type": "string" } },
+          "unpinned": {
+            "description": "holes that declare an object (function, operator or value) which no equation in the environment fixes; each entry is [name, kind] with kind in {fn, obj}",
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": [{ "type": "string" }, { "enum": ["fn", "obj"] }]
+            }
+          },
           "native": { "type": "array", "items": { "type": "string" } },
           "logic": { "type": "array", "items": { "type": "string" } },
           "stmt_consts": { "type": "integer" }

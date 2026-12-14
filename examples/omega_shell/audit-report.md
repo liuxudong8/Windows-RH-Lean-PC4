@@ -1,15 +1,15 @@
 # lean-input-audit report
 
-Generated 2026-12-14T10:00:38 · 2 target(s) · `lia.py` v0.1
+Generated 2026-12-14T18:26:26 · 2 target(s) · `lia.py` v0.2
 
 > This report says what a theorem **rests on**. It does not say whether the
 > theorem is true. `trusted` means only: no axiom holes, no degenerate
 > definition named in the statement.
 
-| target | verdict | holes | logic | native | degenerate defs |
-|---|---|---|---|---|---|
-| `main_result` | **suspicious** | 1 | 2 | 0 | 1 |
-| `omega_reg_min_bound` | **suspicious** | 1 | 0 | 0 | 1 |
+| target | verdict | holes | unpinned | logic | native | degenerate defs |
+|---|---|---|---|---|---|---|
+| `main_result` | **suspicious** | 1 | 0 | 2 | 0 | 1 |
+| `omega_reg_min_bound` | **suspicious** | 1 | 0 | 0 | 0 | 1 |
 
 ## `main_result` — suspicious
 

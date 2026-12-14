@@ -9,6 +9,9 @@ still says yes:
   shell    a definition named in the statement(s) is a degenerate constant
            (:= 0, := True, trivial ...) — a placeholder posing as a structure
   holes    axioms stand in for proofs, listed by name
+  unpinned holes that declare an object (a function, an operator, a value) and
+           that no equation anywhere in the environment fixes — a theorem about
+           such a name is a theorem about an arbitrary symbol
   native   how much is `native_decide` (computational trust, not assumption)
   logic    propext / Classical.choice / Quot.sound, reported apart from holes
 
@@ -67,7 +70,27 @@ theorem main_result : False := by
 theorem healthy : 2 + 2 = 4 := rfl
 
 theorem native_case : 123456789 * 987654321 = 121932631112635269 := by native_decide
+
+-- An object declaration that nothing pins down: no axiom states an equation
+-- about `Bare`, so every theorem about it is a theorem about an arbitrary
+-- function. This is the shape of a stand-in L-function.
+axiom Bare : Nat → Nat
+axiom Bare_ne_zero : Bare 1 ≠ 0
+
+theorem bare_case : Bare 1 ≠ 0 := Bare_ne_zero
+
+-- The control: same shape, but an equation fixes it.
+axiom Pinned : Nat → Nat
+axiom Pinned_eq (n : Nat) : Pinned n = n
+
+theorem pinned_case : Pinned 1 = 1 := Pinned_eq 1
 """
+
+# Objects nothing pins down: an axiom that declares a function, an operator or a
+# value, with no equation anywhere in the environment fixing it. Reported but not
+# graded — a target whose closure contains one is already `open`, and this says
+# why that hole is worse than a citation.
+UNPINNED_KINDS = ("fn", "obj")
 
 
 def parse_targets(path):
@@ -115,13 +138,15 @@ def split_rec(parts):
 
 
 def parse_probe(stdout):
-    out, cur = {}, None
+    out, unpinned, cur = {}, {}, None
     for line in stdout.splitlines():
         if not line.startswith("LIA|"):
             continue
         parts = line.split("|")
         tag = parts[1] if len(parts) > 1 else ""
-        if tag == "T":
+        if tag == "UNPINNED":
+            unpinned[parts[2]] = parts[3] if len(parts) > 3 else "obj"
+        elif tag == "T":
             cur = parts[2]
             out.setdefault(cur, {"missing": False, "axioms": [], "consts": []})
         elif tag == "MISSING":
@@ -130,7 +155,7 @@ def parse_probe(stdout):
             rec["missing"] = True
         elif tag in ("AX", "S") and cur:
             out[cur]["axioms" if tag == "AX" else "consts"].append(split_rec(parts))
-    return out
+    return out, unpinned
 
 
 def norm(body):
@@ -151,7 +176,7 @@ def is_degenerate(length, body):
     return any(b.startswith(h) for h in DEGENERATE_HEADS)
 
 
-def grade(rec):
+def grade(rec, unpinned_map=None):
     if rec["missing"]:
         return "fail", ["target does not resolve in this environment "
                         "(wrong name, or the module was not built)"]
@@ -164,12 +189,24 @@ def grade(rec):
     holes = [a for a in axs if a not in LOGIC and a not in native]
     shells = [c for c in uniq.values()
               if c[1] in ("def", "opaque") and is_degenerate(c[2], c[3])]
+    unpinned_map = unpinned_map or {}
+    # Two ways an unpinned object reaches a target: through the proof closure, or
+    # because the statement itself names it. Both are reported — a statement that
+    # names an arbitrary function is the case this category exists for.
+    unpinned = [[a, unpinned_map[a]] for a in holes if a in unpinned_map]
+    for c in uniq.values():
+        if c[1] == "axiom" and c[0] in unpinned_map and [c[0], unpinned_map[c[0]]] not in unpinned:
+            unpinned.append([c[0], unpinned_map[c[0]]])
+    rec["unpinned"] = unpinned
 
     notes = []
     if shells:
         notes.append("%d degenerate definition(s) named in the statement(s)" % len(shells))
     if holes:
         notes.append("%d axiom hole(s)" % len(holes))
+    if unpinned:
+        notes.append("%d hole(s) declare an object that no equation in this "
+                     "environment pins down" % len(unpinned))
     if native:
         notes.append("%d native_decide item(s)" % len(native))
     if not notes:
@@ -191,14 +228,14 @@ def write_report(rep, base):
          "> This report says what a theorem **rests on**. It does not say whether the",
          "> theorem is true. `trusted` means only: no axiom holes, no degenerate",
          "> definition named in the statement.", "",
-         "| target | verdict | holes | logic | native | degenerate defs |",
-         "|---|---|---|---|---|---|"]
+         "| target | verdict | holes | unpinned | logic | native | degenerate defs |",
+         "|---|---|---|---|---|---|---|"]
     order = {"fail": 0, "suspicious": 1, "open": 2, "trusted": 3}
     for t in sorted(rep["targets"], key=lambda x: (order.get(x["verdict"], 9), x["name"])):
-        L.append("| `%s` | **%s** | %d | %d | %d | %d |" %
+        L.append("| `%s` | **%s** | %d | %d | %d | %d | %d |" %
                  (t["name"], t["verdict"], len(t.get("holes", [])),
-                  len(t.get("logic", [])), len(t.get("native", [])),
-                  len(t.get("shells", []))))
+                  len(t.get("unpinned", [])), len(t.get("logic", [])),
+                  len(t.get("native", [])), len(t.get("shells", []))))
     L.append("")
 
     for t in rep["targets"]:
@@ -208,6 +245,12 @@ def write_report(rep, base):
             L += ["", "**Degenerate definitions** — a constant where a structure was expected.", ""]
             for (n, k, _l, b) in t["shells"]:
                 L.append("- `%s` (%s) contains `%s`" % (n, k, b[:140] or "<empty>"))
+        if t.get("unpinned"):
+            L += ["", "**Unpinned objects** — declared by an axiom, with no equation anywhere "
+                  "fixing what they are. A theorem about such a name is a theorem about an "
+                  "arbitrary symbol.", ""]
+            for (n, k) in t["unpinned"]:
+                L.append("- `%s` (%s)" % (n, "function / operator" if k == "fn" else "value"))
         if t.get("holes"):
             L += ["", "**Axiom holes** — each is a theorem not proved in this project.", ""]
             L += ["- `%s`" % n for n in t["holes"]]
@@ -236,15 +279,16 @@ def audit(targets_path, out_base, keep=False, cwd="."):
         sys.stderr.write((err or out)[-4000:])
         sys.exit("error: probe failed (exit %d) — is the project built? (`lake build`)" % code)
 
-    parsed = parse_probe(out)
-    rep = {"schema": "lia-report/0.1", "tool_version": "0.1",
+    parsed, unpinned = parse_probe(out)
+    rep = {"schema": "lia-report/0.2", "tool_version": "0.2",
            "generated": time.strftime("%Y-%m-%dT%H:%M:%S"), "targets": []}
     for t in targets:
         rec = parsed.get(t, {"missing": True, "axioms": [], "consts": []})
-        verdict, notes = grade(rec)
+        verdict, notes = grade(rec, unpinned)
         rep["targets"].append({
             "name": t, "verdict": verdict, "notes": notes,
             "shells": rec.get("shells", []), "holes": rec.get("holes", []),
+            "unpinned": rec.get("unpinned", []),
             "native": rec.get("native", []), "logic": rec.get("logic", []),
             "stmt_consts": rec.get("stmt_consts", 0),
         })
@@ -290,7 +334,8 @@ def self_test():
         with open(os.path.join(tmp, "Shell.lean"), "w", encoding="utf-8") as fh:
             fh.write(SHELL_SRC)
         with open(os.path.join(tmp, "targets.txt"), "w", encoding="utf-8") as fh:
-            fh.write("import Shell\n\nmain_result\nhealthy\ndefinitely_not_a_name\nnative_case\n")
+            fh.write("import Shell\n\nmain_result\nhealthy\ndefinitely_not_a_name\n"
+                     "native_case\nbare_case\npinned_case\n")
 
         t0 = time.time()
         proc = subprocess.run(["lake", "build"], cwd=tmp, capture_output=True,
@@ -323,6 +368,11 @@ def self_test():
                        by["native_case"]["verdict"] == "trusted"
                        and len(by["native_case"]["native"]) > 0
                        and not by["native_case"]["holes"]))
+        checks.append(("unpinned seen   bare_case lists Bare (no equation fixes it)",
+                       any(n.endswith("Bare") for n, _k in by["bare_case"]["unpinned"])))
+        checks.append(("pinned control  pinned_case does not list Pinned",
+                       by["pinned_case"]["verdict"] == "open"
+                       and not any(n.endswith("Pinned") for n, _k in by["pinned_case"]["unpinned"])))
 
         print()
         for label, ok in checks:
