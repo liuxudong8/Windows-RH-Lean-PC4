@@ -51,6 +51,20 @@ python lia.py -t targets.txt -o audit-report
    python lia.py -t targets.txt -o audit-report
    ```
 
+### 别手打名字——让 Lean 报
+
+从源码文本猜目标名会静默出错：命名空间、`where` 子句里的引理、结构体自动生成的 `mk.inj` / `eq_1` / `sizeOf_spec`、`native_decide` 派生物，正则一个都看不见。在一个 735 条定理的工程上，正则普查只看到 306 条（少 58%）。
+
+`enumerate_targets.py` 改为问构建好的环境，按**声明所在模块**筛选，所以根命名空间里的名字也能找到：
+
+```bash
+lake build
+python enumerate_targets.py -m MyLib.Main -o targets.txt     # 然后照常 audit
+python enumerate_targets.py -m MyLib.Big --kind axiom --no-native -o axioms.txt
+```
+
+`--kind thm,axiom,def` 按类别过滤，`--no-native` 去掉编译器生成的名字，`--prefix` 追加名字过滤。在一个从没见过本工具的工程上，"枚举 + 审计"就足以重新发现空壳，无需人写任何名字——CI 在 `examples/omega_shell` 上每次推送都验这一条。
+
 ## 判定
 
 | 判定 | 含义 |

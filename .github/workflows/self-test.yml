@@ -46,6 +46,22 @@ jobs:
           print("omega_shell: shell caught, OmegaReg named")
           PY
 
+      - name: Discovery from the build (no hand-written target names)
+        working-directory: examples/omega_shell
+        run: |
+          python ../../enumerate_targets.py -m Omega -o _enum.txt
+          grep -qx "OmegaReg" _enum.txt
+          grep -qx "main_result" _enum.txt
+          python ../../lia.py -t _enum.txt -o _enum-report
+          python - <<'PY'
+          import json
+          v = {t["name"]: t["verdict"] for t in json.load(open("_enum-report.json"))["targets"]}
+          assert v["main_result"] == "suspicious", v
+          assert v["OmegaReg.eq_1"] == "suspicious", v
+          print("enumerate: shell rediscovered from the environment alone")
+          PY
+          rm -f _enum.txt _enum-report.md _enum-report.json
+
       - name: Example that stays clean
         working-directory: examples/clean
         run: |

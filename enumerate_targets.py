@@ -1,0 +1,149 @@
+#!/usr/bin/env python3
+"""enumerate_targets.py — ask Lean which declarations exist, and write a targets file.
+
+`lia.py` audits names you give it. Guessing those names from source text is a trap:
+namespaces, `where`-clause lemmas, structure-generated lemmas (`mk.inj`, `eq_1`,
+`sizeOf_spec`) and `native_decide` derivatives (`_native.native_decide.ax_1_*`)
+are all invisible to a regex. This script asks the built environment instead, and
+selects declarations **by the module that declares them**, so every target it emits
+is guaranteed to resolve — including root-namespace ones.
+
+Usage (run inside the target project, after `lake build`):
+
+    python enumerate_targets.py -m BSD.LSeries5 -o targets.txt
+    python enumerate_targets.py -m Clean -o targets.txt
+    python enumerate_targets.py -m BSD.SymmetryFormula4 --kind axiom --no-native -o axes.txt
+    python enumerate_targets.py -m BSD.Main --prefix BSD.rank_ -o targets.txt
+
+    -m/--module    module to import and select from (repeatable). Selection is by
+                   declaration provenance, not by name prefix, so declarations
+                   living in the root namespace are still found.
+    --prefix       optional extra filter: keep only names starting with this string
+                   (repeatable, OR-ed).
+    --kind         comma list of thm,axiom,def (default: thm,axiom,def)
+    --no-native    drop names containing `_native` (compiler-generated)
+    -o/--out       output targets file (default: targets.txt)
+    --keep         keep the generated `_lia_enum.lean` / `_lia_enum_out.txt`
+
+Python 3.10+, standard library only. No network.
+"""
+
+import argparse
+import os
+import subprocess
+import sys
+
+ENUM_SRC = "_lia_enum.lean"
+ENUM_OUT = "_lia_enum_out.txt"
+
+TEMPLATE = """import Lean
+import Lean.Elab.Command
+{imports}
+
+open Lean Elab Command
+
+run_cmd do
+  let env ← getEnv
+  let wanted : List String := [{mods}]
+  let prefixes : List String := [{prefixes}]
+  let mut out : Array String := #[]
+  for (n, ci) in env.constants.toList do
+    let s := toString n
+    let fromWanted := match env.getModuleIdxFor? n with
+      | some i => wanted.contains (toString env.header.moduleNames[i]!)
+      | none   => false
+    let prefOK := prefixes.isEmpty || prefixes.any (fun p => s.startsWith p)
+    if fromWanted && prefOK then
+      let k := match ci with
+        | .thmInfo _   => "thm"
+        | .axiomInfo _ => "axiom"
+        | .defnInfo _  => "def"
+        | _            => "other"
+      out := out.push (k ++ "\\t" ++ s)
+  IO.FS.writeFile "{outfile}" (String.intercalate "\\n" (out.qsort (· < ·)).toList ++ "\\n")
+"""
+
+
+def quote(s):
+    return '"' + s.replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(add_help=True)
+    ap.add_argument("-m", "--module", action="append", default=[])
+    ap.add_argument("--prefix", action="append", default=[])
+    ap.add_argument("--kind", default="thm,axiom,def")
+    ap.add_argument("--no-native", action="store_true")
+    ap.add_argument("-o", "--out", default="targets.txt")
+    ap.add_argument("--keep", action="store_true")
+    args = ap.parse_args(argv)
+
+    if not args.module:
+        ap.error("at least one -m/--module is required")
+
+    kinds = {k.strip() for k in args.kind.split(",") if k.strip()}
+    unknown = kinds - {"thm", "axiom", "def"}
+    if unknown:
+        ap.error("unknown --kind value(s): %s" % ", ".join(sorted(unknown)))
+
+    src = TEMPLATE.format(
+        imports="\n".join("import %s" % m for m in args.module),
+        mods=", ".join(quote(m) for m in args.module),
+        prefixes=", ".join(quote(p) for p in args.prefix),
+        outfile=ENUM_OUT,
+    )
+
+    for f in (ENUM_SRC, ENUM_OUT):
+        if os.path.exists(f):
+            os.remove(f)
+    with open(ENUM_SRC, "w", encoding="utf-8") as fh:
+        fh.write(src)
+
+    try:
+        proc = subprocess.run(["lake", "env", "lean", ENUM_SRC],
+                              capture_output=True, text=True)
+        if proc.returncode != 0:
+            sys.stderr.write(proc.stdout)
+            sys.stderr.write(proc.stderr)
+            sys.stderr.write("\nenumerate failed (exit %d) — is the project built? (`lake build`)\n"
+                             % proc.returncode)
+            return 1
+        if not os.path.exists(ENUM_OUT):
+            sys.stderr.write("enumerate produced no output file\n")
+            return 1
+
+        rows = []
+        counts = {}
+        with open(ENUM_OUT, encoding="utf-8") as fh:
+            for line in fh:
+                line = line.strip()
+                if not line or "\t" not in line:
+                    continue
+                kind, name = line.split("\t", 1)
+                if kind not in kinds:
+                    continue
+                if args.no_native and "_native" in name:
+                    continue
+                counts[kind] = counts.get(kind, 0) + 1
+                rows.append(name)
+
+        lines = ["# generated by enumerate_targets.py — do not edit by hand",
+                 "# modules: %s" % " ".join(args.module),
+                 ""]
+        lines += ["import %s" % m for m in args.module]
+        lines.append("")
+        lines += rows
+        with open(args.out, "w", encoding="utf-8") as fh:
+            fh.write("\n".join(lines) + "\n")
+        print("wrote %s (%d targets)" % (args.out, len(rows)))
+        print("  " + ", ".join("%s=%d" % (k, counts.get(k, 0)) for k in ("thm", "axiom", "def")))
+        return 0
+    finally:
+        if not args.keep:
+            for f in (ENUM_SRC, ENUM_OUT):
+                if os.path.exists(f):
+                    os.remove(f)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

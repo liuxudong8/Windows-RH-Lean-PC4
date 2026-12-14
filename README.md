@@ -81,6 +81,27 @@ Options: `-t/--targets` (default `targets.txt`), `-o/--out` (default
 `audit-report`), `--keep` (keep the generated `_lia_probe.lean`),
 `--self-test` (no project needed — build a scratch shell and audit it).
 
+### Don't type the names — enumerate them
+
+Guessing target names from source text fails quietly: namespaces, `where`-clause
+lemmas, structure-generated `mk.inj` / `eq_1` / `sizeOf_spec`, and `native_decide`
+derivatives are all invisible to a regex. In a 735-theorem project, a regex census
+saw 306 of them (58% short).
+
+`enumerate_targets.py` asks the built environment instead and selects declarations
+**by the module that declares them**, so root-namespace names are found too:
+
+```bash
+lake build
+python enumerate_targets.py -m MyLib.Main -o targets.txt     # then audit as usual
+python enumerate_targets.py -m MyLib.Big --kind axiom --no-native -o axioms.txt
+```
+
+`--kind thm,axiom,def` filters by category, `--no-native` drops compiler-generated
+names, `--prefix` adds a name filter. On a project that has never seen this tool,
+enumeration plus audit is enough to rediscover a shell with no names supplied by
+hand — CI does exactly that on `examples/omega_shell`.
+
 `LIA_TOOLCHAIN=leanprover/lean4:v4.33.1` forces the toolchain the self-test uses;
 otherwise it copies whatever `lean --version` reports.
 
@@ -150,6 +171,7 @@ Two healthy controls:
 ```
 lia.py               the tool (Python 3, stdlib only)
 probe.lean.tmpl      the Lean probe template (imports Lean only)
+enumerate_targets.py discovery: ask the build which names exist (no regex)
 targets.txt          what to audit (template)
 examples/            omega_shell (catches a shell), clean (no deps), clean_mathlib (real Mathlib)
 .github/workflows/   self-test on ubuntu, python 3.10 / 3.12
