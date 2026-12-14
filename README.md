@@ -16,7 +16,7 @@ cd Windows-RH-Lean-PC4
 python lia.py --self-test        # ~1 min first time (downloads a Lean toolchain)
 ```
 
-If that prints `PASS: 4/4 checks`, the tool can see on your machine. Nothing of
+If that prints `PASS: 5/5 checks`, the tool can see on your machine. Nothing of
 ours is trusted for that verdict: the self-test writes a throwaway Lean project
 containing a known shell, audits it, and requires the shell to be named.
 
@@ -157,8 +157,7 @@ examples/            omega_shell (catches a shell), clean (no deps), clean_mathl
 
 ## What is verified, and what is not
 
-Verified by CI on every push: the self-test (shell named, hole detached,
-healthy target clean, bogus name rejected) plus both dependency-free examples,
+Verified by CI on every push: the self-test (shell named, hole detached, healthy target clean, bogus name rejected, native counted as native) plus both dependency-free examples,
 on Python 3.10 and 3.12.
 
 Verified by hand, once: the probe compiles against Lean **v4.32.0, v4.33.1 and

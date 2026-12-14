@@ -44,7 +44,11 @@ DEGENERATE_HEADS = ("Zero.zero", "One.one", "True.intro", "False.elim",
 # degenerate; `:= 759291598` is a legitimate anchor value, not a placeholder.
 OFNAT = re.compile(r"OfNat\.ofNat(?:\.\{\d+\})?\s+\S+\s+(\d+)")
 
-NATIVE_MARKERS = ("ofReduceBool", "ofReduceNat", "nativeDecide")
+# `native_decide` shows up under several spellings depending on how the
+# definition was written: `Lean.ofReduceBool`, and — in projects that name their
+# native checks by hand — `…_native.native_decide.ax_1_7`. All of them are
+# evaluation, not proof.
+NATIVE_MARKERS = ("ofReduceBool", "ofReduceNat", "nativeDecide", "native_decide")
 
 DEFAULT_TOOLCHAIN = "leanprover/lean4:v4.33.1"
 
@@ -61,6 +65,8 @@ theorem main_result : False := by
   omega
 
 theorem healthy : 2 + 2 = 4 := rfl
+
+theorem native_case : 123456789 * 987654321 = 121932631112635269 := by native_decide
 """
 
 
@@ -284,7 +290,7 @@ def self_test():
         with open(os.path.join(tmp, "Shell.lean"), "w", encoding="utf-8") as fh:
             fh.write(SHELL_SRC)
         with open(os.path.join(tmp, "targets.txt"), "w", encoding="utf-8") as fh:
-            fh.write("import Shell\n\nmain_result\nhealthy\ndefinitely_not_a_name\n")
+            fh.write("import Shell\n\nmain_result\nhealthy\ndefinitely_not_a_name\nnative_case\n")
 
         t0 = time.time()
         proc = subprocess.run(["lake", "build"], cwd=tmp, capture_output=True,
@@ -313,6 +319,10 @@ def self_test():
                        by["healthy"]["verdict"] == "trusted"))
         checks.append(("reach gate      bogus name -> fail",
                        by["definitely_not_a_name"]["verdict"] == "fail"))
+        checks.append(("native counted  native_decide -> native, not a hole",
+                       by["native_case"]["verdict"] == "trusted"
+                       and len(by["native_case"]["native"]) > 0
+                       and not by["native_case"]["holes"]))
 
         print()
         for label, ok in checks:

@@ -12,7 +12,7 @@ cd Windows-RH-Lean-PC4
 python lia.py --self-test        # 首次约 1 分钟（会下载一个 Lean 工具链）
 ```
 
-如果打印出 `PASS: 4/4 checks`，说明这个工具在你机器上**看得见**。这个结论不依赖我们任何文件：自检会现造一个已知含空壳的 Lean 工程，审它，并要求空壳被点名。
+如果打印出 `PASS: 5/5 checks`，说明这个工具在你机器上**看得见**。这个结论不依赖我们任何文件：自检会现造一个已知含空壳的 Lean 工程，审它，并要求空壳被点名。
 
 ```bash
 python lia.py -t targets.txt -o audit-report
@@ -87,7 +87,7 @@ python ../../lia.py -t targets.txt -o audit-report
 
 ## 已验证与未验证
 
-每次推送由 CI 验证：自检四项（点名空壳、剥离 axiom 洞、健康目标判 trusted、假名字判 fail），加上两个零依赖示例，覆盖 Python 3.10 与 3.12。
+每次推送由 CI 验证：自检五项（点名空壳、剥离 axiom 洞、健康目标判 trusted、假名字判 fail、native_decide 计入计算信任而非洞），加上两个零依赖示例，覆盖 Python 3.10 与 3.12。
 
 人工验证过一次：探针在 Lean **v4.32.0 / v4.33.1 / v4.34.0-rc2** 上编译通过。更早或更晚的工具链未测——探针用到少量 `Lean` 内部 API（`collectAxioms`、`ConstantInfo`、`Expr.getUsedConstants`），发行版之间会漂。
 
