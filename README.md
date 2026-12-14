@@ -43,7 +43,7 @@ someone asks what the statement is *made of*.
 
 ## Install
 
-Requirements: Python 3.8+, [elan](https://github.com/leanprover/elan) with `lake`
+Requirements: Python 3.10+, [elan](https://github.com/leanprover/elan) with `lake`
 and `lean` on `PATH`. No Python packages, no Mathlib version pinning: the probe
 imports only `Lean`, so it works with whatever toolchain your project already
 uses.
@@ -152,14 +152,14 @@ lia.py               the tool (Python 3, stdlib only)
 probe.lean.tmpl      the Lean probe template (imports Lean only)
 targets.txt          what to audit (template)
 examples/            omega_shell (catches a shell), clean (no deps), clean_mathlib (real Mathlib)
-.github/workflows/   self-test on ubuntu, python 3.9 / 3.12
+.github/workflows/   self-test on ubuntu, python 3.10 / 3.12
 ```
 
 ## What is verified, and what is not
 
 Verified by CI on every push: the self-test (shell named, hole detached,
 healthy target clean, bogus name rejected) plus both dependency-free examples,
-on Python 3.9 and 3.12.
+on Python 3.10 and 3.12.
 
 Verified by hand, once: the probe compiles against Lean **v4.32.0, v4.33.1 and
 v4.34.0-rc2**. Earlier or later toolchains are untested — the probe uses a small

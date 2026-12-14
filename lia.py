@@ -17,7 +17,7 @@ Usage:
     python lia.py -t path/to/targets.txt -o audit
     python lia.py --self-test          # build a throwaway shell project and audit it
 
-Requires Python 3.8+ and `lake` on PATH. Build the project first: `lake build`.
+Requires Python 3.10+ and `lake` on PATH. Build the project first: `lake build`.
 """
 
 import argparse

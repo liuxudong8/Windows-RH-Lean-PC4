@@ -33,7 +33,7 @@ python lia.py -t targets.txt -o audit-report
 
 ## 安装
 
-需要 Python 3.8+、[elan](https://github.com/leanprover/elan)（`lake`、`lean` 在 PATH 上）。无需任何 Python 包，也不绑定 Mathlib 版本：探针只 `import Lean`，跟随你项目自己的工具链。
+需要 Python 3.10+、[elan](https://github.com/leanprover/elan)（`lake`、`lean` 在 PATH 上）。无需任何 Python 包，也不绑定 Mathlib 版本：探针只 `import Lean`，跟随你项目自己的工具链。
 
 ## 使用
 
@@ -87,7 +87,7 @@ python ../../lia.py -t targets.txt -o audit-report
 
 ## 已验证与未验证
 
-每次推送由 CI 验证：自检四项（点名空壳、剥离 axiom 洞、健康目标判 trusted、假名字判 fail），加上两个零依赖示例，覆盖 Python 3.9 与 3.12。
+每次推送由 CI 验证：自检四项（点名空壳、剥离 axiom 洞、健康目标判 trusted、假名字判 fail），加上两个零依赖示例，覆盖 Python 3.10 与 3.12。
 
 人工验证过一次：探针在 Lean **v4.32.0 / v4.33.1 / v4.34.0-rc2** 上编译通过。更早或更晚的工具链未测——探针用到少量 `Lean` 内部 API（`collectAxioms`、`ConstantInfo`、`Expr.getUsedConstants`），发行版之间会漂。
 
