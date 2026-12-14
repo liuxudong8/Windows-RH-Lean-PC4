@@ -100,8 +100,17 @@ python ../../lia.py -t targets.txt -o audit-report
 
 `examples/omega_shell` is the exact accident this tool exists to catch: a
 degenerate `OmegaReg := 0`, an axiom, a theorem that derives `False`. The report
-names `OmegaReg` and says `suspicious`. `examples/clean` is the healthy control:
-real definitions, real proofs, `trusted`.
+names `OmegaReg` and says `suspicious`.
+
+Two healthy controls:
+
+- `examples/clean` — zero dependencies, `Nat` arithmetic, builds in seconds.
+- `examples/clean_mathlib` — real mathematics pulled from Mathlib (`Nat.Prime.two_le`,
+  Euclid's `Nat.exists_infinite_primes`). All four targets come out `trusted`, and
+  the report still separates the machinery each one costs: `Nat.Prime.two_le` spends
+  `propext` alone, Euclid spends `Classical.choice`, `Quot.sound` and `propext`.
+  First build pulls Mathlib at a pinned commit (~5 min; run `lake exe cache get`
+  inside the Mathlib package for a faster start).
 
 ## Honest boundaries
 
@@ -125,8 +134,8 @@ real definitions, real proofs, `trusted`.
 ```
 lia.py            the tool (Python 3, stdlib only)
 probe.lean.tmpl   the Lean probe template (imports Lean only)
-targets.txt       what to audit
-examples/         omega_shell (catches a shell) and clean (healthy control)
+targets.txt       what to audit (template)
+examples/         omega_shell (catches a shell), clean (no deps), clean_mathlib (real Mathlib)
 ```
 
 ## License

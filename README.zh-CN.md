@@ -60,7 +60,12 @@ lake build
 python ../../lia.py -t targets.txt -o audit-report
 ```
 
-`examples/omega_shell` 就是这个工具要抓的事故现场：`OmegaReg := 0`、一个 axiom、一条由假推出 `False` 的定理。报告会点名 `OmegaReg`，判定 `suspicious`。`examples/clean` 是健康对照：真定义、真证明，`trusted`。
+`examples/omega_shell` 就是这个工具要抓的事故现场：`OmegaReg := 0`、一个 axiom、一条由假推出 `False` 的定理。报告会点名 `OmegaReg`，判定 `suspicious`。
+
+两个健康对照：
+
+- `examples/clean`——零依赖，`Nat` 算术，几秒构建。
+- `examples/clean_mathlib`——真数学，取自 Mathlib（`Nat.Prime.two_le`、Euclid 的 `Nat.exists_infinite_primes`）。四个目标全判 `trusted`，而报告仍然把各自的成本分开算：`Nat.Prime.two_le` 只花 `propext`，Euclid 花 `Classical.choice`、`Quot.sound` 与 `propext`。首次构建会拉取固定提交的 Mathlib（约 5 分钟；在 Mathlib 包内跑一次 `lake exe cache get` 更快）。
 
 ## 诚实的边界
 

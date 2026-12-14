@@ -1,0 +1,67 @@
+{
+  "schema": "lia-report/0.1",
+  "tool_version": "0.1",
+  "generated": "2026-12-14T12:02:04",
+  "targets": [
+    {
+      "name": "prime_two_le",
+      "verdict": "trusted",
+      "notes": [
+        "no axiom holes, no degenerate definitions in the statement"
+      ],
+      "shells": [],
+      "holes": [],
+      "native": [],
+      "logic": [
+        "propext"
+      ],
+      "stmt_consts": 8
+    },
+    {
+      "name": "primes_unbounded",
+      "verdict": "trusted",
+      "notes": [
+        "no axiom holes, no degenerate definitions in the statement"
+      ],
+      "shells": [],
+      "holes": [],
+      "native": [],
+      "logic": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "stmt_consts": 11
+    },
+    {
+      "name": "Nat.Prime.two_le",
+      "verdict": "trusted",
+      "notes": [
+        "no axiom holes, no degenerate definitions in the statement"
+      ],
+      "shells": [],
+      "holes": [],
+      "native": [],
+      "logic": [
+        "propext"
+      ],
+      "stmt_consts": 8
+    },
+    {
+      "name": "Nat.exists_infinite_primes",
+      "verdict": "trusted",
+      "notes": [
+        "no axiom holes, no degenerate definitions in the statement"
+      ],
+      "shells": [],
+      "holes": [],
+      "native": [],
+      "logic": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "stmt_consts": 11
+    }
+  ]
+}
