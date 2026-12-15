@@ -1,5 +1,6 @@
 import BSD.Foundation
 import BSD.MWFinite
+import BSD.Height
 
 -- 地基本体
 #print axioms BSD.Found.W37_Δ
@@ -16,3 +17,8 @@ import BSD.MWFinite
 #print axioms BSD.Found.fg_of_height
 #print axioms BSD.Found.rank_lt_aleph0_of_height
 #print axioms BSD.Found.one_le_mwRank_of_height
+-- 第三阶段（上）：点高度与 Northcott
+#print axioms BSD.Found.hQ_nonneg
+#print axioms BSD.Found.pointHeight_nonneg
+#print axioms BSD.Found.finite_setOf_pointHeight_le
+#print axioms BSD.Found.one_le_mwRank_of_parallelogram

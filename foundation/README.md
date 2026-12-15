@@ -94,3 +94,28 @@ lake env lean foundation\_check_foundation.lean   # 12 条闭包，应全为 3 �
 python certs\gen_indep389.py            # 打印
 python certs\gen_indep389.py --verify   # 与已存 JSON 核对
 ```
+
+## 7. 追加（阶段三上）：点高度 —— Stoll 四条里补上两条
+
+新增 `foundation/Height.lean`（namespace `BSD.Found`）：
+
+- `hQ := Height.logHeight₁`（`abbrev`，否则 `Northcott` 实例搜不到），`hQ_nonneg`、
+  `finite_hQ_le`；
+- `pointHeight W : W.Point → ℝ`，`O ↦ 0`、`some x y ↦ max (hQ x) (hQ y)`；
+  `pointHeight_zero`、`pointHeight_nonneg` ⟹ **第 2 条 `h ≥ 0`**；
+- `Δ_ne_zero`、`finite_setOf_pointHeight_le`（经 `ℚ × ℚ → W.Point` 的显式满射，
+  用 `equation_iff_nonsingular_of_Δ_ne_zero` 把 `Nonsingular` 掰回 `Equation`）、
+  `instance Northcott (pointHeight W)` ⟹ **第 4 条 Northcott**；
+- `one_le_mwRank_of_parallelogram`：只吃 H₁（`G ⧸ 2G` 有限）与 H₃（平行四边形律）。
+
+**净效果**：`fg_of_height` 的四个前提从 4 条降到 2 条——第 2、4 条已是定理。
+16 条声明闭包全部 `[propext, Classical.choice, Quot.sound]`。
+
+**剩下两条的真实难度**：
+
+1. `E(ℚ)/2E(ℚ)` 有限（2-下降）—— 未动。
+2. 近似平行四边形律 —— Mathlib 已有 `abs_logHeight_addSubMap_sub_two_mul_logHeight_le`
+   （`[2]` 的射影形式）与 `Affine.Point.sym2x`（`Sym² W → ℙ²`，`![x_P x_Q, x_P+x_Q, 1]`），
+   缺的是 `Height.logHeight_eval_le'` 的**双变量（bidegree）版**：
+   现版只吃单一分级的 `IsHomogeneous N`，而 `x(P+Q) ± x(P−Q)`、两者之积在
+   `(x_P,y_P,x_Q,y_Q)` 里是双次数 (2,2)。补这条引理对 Mathlib 也有独立价值，估 1–2 天。
