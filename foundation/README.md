@@ -208,3 +208,32 @@ proj_logHeight_addSubMap_sym2x    同上，射影版（Projectivization.logHeigh
 证书 `certs/check_bideg_constant.py` 扩展到四项断言（正向上界、`log 2` 必要性、反向界、两面夹），
 退出码仍为 0。注意口径：正向界在 `(a,b)=(1,1)` 处**取等**（尖）；反向界在样本上最坏差 `−log 2`，
 即我们声称的常数是**保守**的，不声称最优。
+
+## §11 块 (i′) 收尾：群律对齐 + 平行四边形两面夹
+
+`foundation/Parallelogram.lean`（163 行，`namespace WeierstrassCurve`）：
+
+| 定理 | 内容 |
+|---|---|
+| `xRep_add_some_left` | `x(P+Q) = addX x₁ x₂ (slope x₁ x₂ y₁ y₂)`（`x₁ ≠ x₂`） |
+| `xRep_add_neg_some_left` | `P + (−Q)` 一侧（`neg_some` 归约后同上） |
+| `parallelogram_upper` | `∃ C, s ≤ 4(u+v) + C`，`C = 6·W·log2 + 2|C₁|` |
+| `parallelogram_lower` | `∃ C, u+v ≤ s + C`，`C = 3·W·log2 + |C₁|` |
+
+`s = h₁x(P+Q) + h₁x(P−Q)`、`u,v` 为 `x_P,x_Q` 的对数高度，`C₁` 来自 Mathlib
+`abs_logHeight_addSubMap_sub_two_mul_logHeight_le`。四条定理的 `#print axioms` 全为
+`[propext, Classical.choice, Quot.sound]`（`foundation/_check_parallelogram.lean`）。
+`lake build BSD` 8855 jobs 通过；`BSD/Main.lean` 已 import。
+
+**口径（必须原样对外）**：这是 `(u+v) − C ≤ s ≤ 4(u+v) + C`，**系数损失一半**，
+不是经典平行四边形律 `s = 2(u+v) + O(1)`。缺口等价于水平 0 的反向界
+`h₁a ≤ h[ab:a+b:1]`（常数 0）；逐位看因子 2 是真的需要（阿基米德位只有 `|a|² ≤ 2|a|N`）。
+
+复现要点：
+
+1. 改了被 import 的 `.lean` 源码后，`lake env lean` 仍用旧 olean——先 `lake build BSD.<Module>` 再看报错。
+2. `set P := some x₁ y₁ h₁` 之后 `rw [sym2x_some_some]` 匹配不上 `P.sym2x Q`（`set` 的 fvar 不 zeta 展开），
+   把 `some …` 字面写进 `have` 陈述。
+3. 上下界两块分处两个 `have` 时，`linarith` 看不见 `h(mid)` 与 `h(addSubMap∘sym2x)` 相等，
+   要显式给等式（`logHeight_addSubMap_sym2x_eq`）。
+4. `abs_le.mp` 的 `.1` 配 `le_abs_self`，不要用 `neg_abs_le`（方向反）。
