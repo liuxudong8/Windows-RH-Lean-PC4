@@ -10,6 +10,7 @@
 | `foundation/Foundation.lean` | 两条曲线的具体模型、判别式、显式点、`mwRankCard`/`mwRank`、桥引理 |
 | `foundation/MWFinite.lean` | 高度函数 ⟹ 有限生成 ⟹ 秩有限的下降法接口 |
 | `foundation/_check_foundation.lean` | 12 条 `#print axioms`，可复跑 |
+| `foundation/AddSubSym2.lean` | 2026-12-16：补 Mathlib `AddSubMap.lean:22` 的 TODO，见 §新增 |
 | `certs/gen_indep389.py` | 389a1 两点 ℤ-无关性的高度矩阵证书 |
 | `certs/aE389_indep_cert.json` | 上述证书（200 位精度，`bsd-indep-cert/1.0`） |
 
@@ -119,3 +120,34 @@ python certs\gen_indep389.py --verify   # 与已存 JSON 核对
    缺的是 `Height.logHeight_eval_le'` 的**双变量（bidegree）版**：
    现版只吃单一分级的 `IsHomogeneous N`，而 `x(P+Q) ± x(P−Q)`、两者之积在
    `(x_P,y_P,x_Q,y_Q)` 里是双次数 (2,2)。补这条引理对 Mathlib 也有独立价值，估 1–2 天。
+
+## 8. 追加（2026-12-16）：上一条的诊断要改写 —— 真正的洞是 Stoll 自己的 TODO
+
+`foundation/AddSubSym2.lean`（对应数学工程 `BSD/AddSubSym2.lean`）证明：
+
+```
+(fun i => (addSubMap W i).eval (sym2x P Q)) = ![x₊x₋·d², (x₊+x₋)·d², d²]     d = x₂ − x₁
+```
+
+即 `Mathlib/AlgebraicGeometry/EllipticCurve/Affine/AddSubMap.lean:22`
+那句 `TODO: Show that the map really does what it is claimed to do` 现在是定理。
+
+**为什么这改变了上面的判断**：`abs_logHeight_addSubMap_sub_two_mul_logHeight_le` 是 ℙ² 上的陈述，
+要用到点上必须先有"`addSubMap ∘ sym2x` 给出 `(x₊x₋ : x₊+x₋ : 1)`"这一步，
+而它 Mathlib 从未证。**这个洞不需要 bidegree 理论**。三层：
+
+1. 分量层（任意 `CommRing`）：`addSubMap_{zero,one,two}_eval_sym2x` 在 `![x₁x₂, x₁+x₂, 1]` 上取值
+   等于 `c₀ = s²−b₄su−b₆tu−b₈u²`、`c₁ = 2ts+b₂su+b₄tu+b₆u²`、`c₂ = t²−4su`；
+2. 清分母层（`Field`）：`x_±·d²` 闭形式、`(x₊+x₋)d² = c₁`、`x₊x₋d² = c₀`（`linear_combination`）；
+3. 点层：上面的主定理。
+
+`certs/check_addsub_identity.py` 是对应的 sympy 证书：在 `ℚ[a₁…a₆,x,y]/(h₁,h₂)` 里
+`A·B − c₀·c₂` 与 `A+B − c₁` 的 remainder 均为 0，并打印 Lean 里照抄的余因子；退出码 0 = 成立。
+
+6 条声明闭包全为 `[propext, Classical.choice, Quot.sound]`，**连 `Curve389a1` 都不沾**——
+这是对任意 Weierstrass 曲线的定理。`lake build BSD` 8852 jobs 通过。
+
+第 3 条剩下的真实缺口只有一块：bidegree (1,1) 的**尖锐**上界
+`h(sym2x P Q) ≤ h(P) + h(Q) + O(1)`（系数必须是 1；"每坐标 ≤ h₁+h₂ 再求和"给 3 倍，无用）。
+反向界走"`x_P` 是 `X² − tX + s` 的根"即可。
+

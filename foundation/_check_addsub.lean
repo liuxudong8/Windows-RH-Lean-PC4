@@ -1,0 +1,10 @@
+import BSD.AddSubSym2
+
+open WeierstrassCurve
+
+#print axioms WeierstrassCurve.addSubMap_zero_eval_sym2x
+#print axioms WeierstrassCurve.addSubMap_one_eval_sym2x
+#print axioms WeierstrassCurve.addSubMap_two_eval_sym2x
+#print axioms WeierstrassCurve.addX_add_addX_mul_sq
+#print axioms WeierstrassCurve.addX_mul_addX_mul_sq
+#print axioms WeierstrassCurve.addSubMap_sym2x_some_some
