@@ -18,12 +18,16 @@ still says yes:
 Usage:
     python lia.py                      # reads ./targets.txt
     python lia.py -t path/to/targets.txt -o audit
+    python lia.py --emit-axioms .      # whole-tree inventory -> AXIOMS.md (no build)
     python lia.py --self-test          # build a throwaway shell project and audit it
 
 Requires Python 3.10+ and `lake` on PATH. Build the project first: `lake build`.
+`--emit-axioms` is the exception: it only reads `.lean` sources, so it works on a
+tree that has never been built.
 """
 
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -54,6 +58,27 @@ OFNAT = re.compile(r"OfNat\.ofNat(?:\.\{\d+\})?\s+\S+\s+(\d+)")
 NATIVE_MARKERS = ("ofReduceBool", "ofReduceNat", "nativeDecide", "native_decide")
 
 DEFAULT_TOOLCHAIN = "leanprover/lean4:v4.33.1"
+
+# Source-level fixture for --emit-axioms. Every line is chosen because a naive
+# `grep` gets it wrong: `sorry` and `axiom` inside comments must vanish, `:= 42`
+# must not be called a degenerate definition, and a bodiless `opaque` must be
+# counted as a declared axiom.
+AXIOM_SAMPLE = """\
+/-! a docstring that says sorry and axiom fake_ax : Nat and := 0 -/
+-- line comment: sorry, axiom, native_decide
+axiom Real_Ax : True
+
+/-- pinned value -/
+def real_def : Nat := 42
+
+/-- this one is a placeholder -/
+def shell_def : Nat := 0
+
+theorem t_native : True := by native_decide
+
+theorem t_sorry : True := by
+  sorry
+"""
 
 # The accident this tool exists to catch. Kept here so `--self-test` never
 # depends on the files in examples/.
@@ -299,6 +324,448 @@ def audit(targets_path, out_base, keep=False, cwd="."):
     return rep
 
 
+# --------------------------------------------------------------------------
+# Axioms mode: inventory the whole source tree, not one target closure.
+#
+# Why source-level and not elaboration: the point of AXIOMS.md is that a
+# stranger can regenerate it from the sources alone — no Mathlib build, no
+# oleans, no toolchain guess. That buys reproducibility at the cost of
+# per-declaration precision: `sorry` inside a term is caught, `sorry` hidden
+# behind a macro is not. The closure numbers (`#print axioms` on a theorem) are
+# a different, stronger measurement and stay in `-t targets.txt`.
+#
+# The two numbers will not agree, and pretending they should is how a ledger
+# starts lying. AXIOMS.md says which one it is.
+# --------------------------------------------------------------------------
+
+SCAN_SKIP_DIRS = {".lake", ".git", "lake-packages", "mathlib4-master",
+                  "__pycache__", "node_modules", ".idea", ".vscode"}
+
+# `axiom` declares; `constant` is its deprecated spelling; `opaque` declares
+# only when it carries no `:=`.
+AXIOM_DECL = re.compile(
+    r"^\s*(?:@\[[^\]]*\]\s*)?"
+    r"(?:(?:private|protected|noncomputable|unsafe|partial)\s+)*"
+    r"(axiom|constant|opaque)\s+([^\s:({]+)")
+
+# Only the numerals and the one-element constructors. `:= 759291598` is a real
+# constant, not a placeholder — same line lia.py draws for shells.
+SHELL_DEF = re.compile(
+    r"^\s*(?:(?:private|protected|noncomputable|nonrec)\s+)*def\s+([^\s:({]+)[^=]*:=\s*"
+    r"(0|1|0\.0|1\.0|true|false|True|False|trivial|default|\(\)|"
+    r"PUnit\.unit|Inhabited\.default|Zero\.zero|One\.one)\s*$")
+
+SORRY_RE = re.compile(r"\b(sorry|admit)\b")
+NATIVE_SCAN = ("native_decide", "ofReduceBool", "ofReduceNat", "nativeDecide")
+
+BUCKETS = [
+    ("declared", "手写假设", "`axiom` / `constant`（无 `:=` 的 `opaque`）——把命题当输入收下"),
+    ("native", "编译期计算", "`native_decide` 一族——信任编译器，不是信任证明"),
+    ("sorry", "退化证明", "`sorry` / `admit`——命题没被证，只被跳过"),
+    ("shell", "退化定义", "`:= 0 / True / trivial …` 常量冒充结构（启发式，需 elaboration 确认）"),
+]
+
+
+def strip_lean_comments(text):
+    """Blank out comments and string literals, keeping every offset and newline.
+
+    A raw `grep sorry` hits docstrings — and this project's docstrings are
+    Chinese prose that talks about `sorry`. Without this pass the ledger would
+    count its own commentary.
+    """
+    out = list(text)
+    i, n = 0, len(text)
+    while i < n:
+        if text.startswith("/-", i):
+            depth = 1
+            out[i] = out[i + 1] = " "
+            i += 2
+            while i < n and depth:
+                if text.startswith("/-", i):
+                    depth += 1
+                    out[i] = out[i + 1] = " "
+                    i += 2
+                elif text.startswith("-/", i):
+                    depth -= 1
+                    out[i] = out[i + 1] = " "
+                    i += 2
+                else:
+                    if text[i] != "\n":
+                        out[i] = " "
+                    i += 1
+        elif text.startswith("--", i):
+            while i < n and text[i] != "\n":
+                out[i] = " "
+                i += 1
+        elif text[i] == '"':
+            out[i] = " "
+            i += 1
+            while i < n:
+                if text[i] == "\\" and i + 1 < n:
+                    out[i] = " "
+                    if text[i + 1] != "\n":
+                        out[i + 1] = " "
+                    i += 2
+                elif text[i] == '"':
+                    out[i] = " "
+                    i += 1
+                    break
+                else:
+                    if text[i] != "\n":
+                        out[i] = " "
+                    i += 1
+        else:
+            i += 1
+    return "".join(out)
+
+
+VARIANT_STEM = re.compile(r"_(before|bak|backup|copy|old|tmp)[^/]*$|_v\d+$")
+
+
+def is_snapshot_path(rel):
+    """True for dated whole-tree copies and for in-place variant files.
+
+    Two different inflations, one rule:
+    * dated copies — `archive/`, `_old_scratch_*/`, `BSD/20261007_…/`, `QRH/2026-12-15/`;
+    * variant files — `stage_4_before_h821.lean`, `stage_4_v10.lean`, `foo_bak.lean`.
+
+    Without this the same `sorry` is counted 12 times under 12 filenames and the
+    headline number measures how often we edited, not what is owed. Every
+    excluded file is listed with its counts in Appendix B — nothing is hidden,
+    it is only kept out of the headline.
+    """
+    parts = rel.split("/")
+    for part in parts[:-1]:
+        if (part.startswith("archive") or part.startswith("_old_scratch")
+                or re.fullmatch(r"\d{8}_.*", part)
+                or re.fullmatch(r"\d{4}-\d{2}-\d{2}", part)):
+            return True
+    stem = parts[-1][:-5] if parts[-1].endswith(".lean") else parts[-1]
+    return bool(VARIANT_STEM.search(stem))
+
+
+def _docstring(raw_lines, idx, span=220):
+    """The `/-- … -/` block immediately above line `idx`, flattened.
+
+    Kept because a generated ledger that drops the author's own note invites the
+    wrong reading: `def prodC389 : ℝ := 1` looks like a fake until you read
+    "389 半稳定：c₃₈₉ = 1，其余无". The tool records the claim; it does not judge it.
+    """
+    j = idx - 2
+    while j >= 0 and not raw_lines[j].strip():
+        j -= 1
+    if j < 0 or not raw_lines[j].strip().endswith("-/"):
+        return ""
+    end = j
+    while j >= 0 and "/-" not in raw_lines[j]:
+        j -= 1
+    if j < 0 or idx - j > 18:
+        return ""
+    block = " ".join(raw_lines[j:end + 1])
+    block = block.replace("/--", " ").replace("/-", " ").replace("-/", " ")
+    block = re.sub(r"^\s*\*?", " ", block)
+    return " ".join(block.split())[:span]
+
+
+def _preview(clean_lines, idx, start, span=200):
+    """Signature text for the declaration on line `idx` (1-based).
+
+    Pulls in up to two continuation lines while the statement is visibly
+    unfinished (opens a bracket, ends on `:` / `→` / `|`). Without this the
+    table shows `axiom Curve389a1` and hides the only interesting part.
+    """
+    parts = [clean_lines[idx - 1][start:].strip()]
+    j = idx
+    while j < len(clean_lines) and j - idx < 3:
+        cur = " ".join(parts)
+        depth = (cur.count("(") + cur.count("[") + cur.count("{")
+                 - cur.count(")") - cur.count("]") - cur.count("}"))
+        if cur.rstrip()[-1:] in (":", "→", "|", ",", "(", "[", "{") or depth > 0:
+            parts.append(clean_lines[j].strip())
+            j += 1
+        else:
+            break
+    return " ".join(p for p in parts if p)[:span]
+
+
+def scan_lean_tree(root):
+    """Inventory every trust-bearing construct under `root`.
+
+    Returns (entries, files) where `files` is [(relpath, sha256, line_count)]
+    for every .lean file actually scanned.
+    """
+    entries, files = [], []
+    for dirpath, dirnames, filenames in os.walk(root):
+        dirnames[:] = sorted(d for d in dirnames if d not in SCAN_SKIP_DIRS)
+        for fn in sorted(filenames):
+            if not fn.endswith(".lean") or fn.startswith("_lia_probe"):
+                continue
+            path = os.path.join(dirpath, fn)
+            rel = os.path.relpath(path, root).replace("\\", "/")
+            try:
+                with open(path, "r", encoding="utf-8", errors="replace") as fh:
+                    raw = fh.read()
+            except OSError:
+                continue
+            files.append((rel, hashlib.sha256(raw.encode("utf-8")).hexdigest(),
+                          raw.count("\n") + 1))
+            clean = strip_lean_comments(raw)
+            lines = clean.split("\n")
+            raw_lines = raw.split("\n")
+
+            for idx, line in enumerate(lines, start=1):
+                m = AXIOM_DECL.match(line)
+                if m:
+                    kind, name = m.group(1), m.group(2)
+                    if kind == "opaque":
+                        # Opaque carries a body when the statement block has `:=`.
+                        block, j = [], idx
+                        while j < len(lines) and (j == idx or lines[j][:1] in ("", " ")):
+                            block.append(lines[j])
+                            j += 1
+                            if j - idx > 60:
+                                break
+                        if any(":=" in b for b in block):
+                            continue
+                    entries.append({"bucket": "declared", "kind": kind, "name": name,
+                                    "file": rel, "line": idx, "snap": is_snapshot_path(rel),
+                                    "text": _preview(lines, idx, m.start(2), span=200),
+                                    "doc": _docstring(raw_lines, idx)})
+                sh = SHELL_DEF.match(line)
+                if sh:
+                    entries.append({"bucket": "shell", "kind": "def", "name": sh.group(1),
+                                    "file": rel, "line": idx, "snap": is_snapshot_path(rel),
+                                    "text": _preview(lines, idx, sh.start(1), span=120),
+                                    "doc": _docstring(raw_lines, idx)})
+
+            for marker in NATIVE_SCAN:
+                for m in re.finditer(re.escape(marker), clean):
+                    entries.append({"bucket": "native", "kind": marker, "name": marker,
+                                    "file": rel, "line": clean.count("\n", 0, m.start()) + 1, "snap": is_snapshot_path(rel),
+                                    "text": lines[clean.count("\n", 0, m.start())].strip()[:120]})
+            for m in SORRY_RE.finditer(clean):
+                ln = clean.count("\n", 0, m.start()) + 1
+                entries.append({"bucket": "sorry", "kind": m.group(1), "name": m.group(1),
+                                "file": rel, "line": ln, "snap": is_snapshot_path(rel),
+                                "text": lines[ln - 1].strip()[:120]})
+    return entries, files
+
+
+def emit_axioms(root=".", out_base="AXIOMS", history=True, quiet=False):
+    """Write AXIOMS.md: the whole tree's trust inventory, with a source hash."""
+    entries, files = scan_lean_tree(root)
+
+    def topkey(rel):
+        return rel.split("/")[0] if "/" in rel else "(root)"
+
+    dirs = sorted({topkey(f[0]) for f in files} | {topkey(e["file"]) for e in entries})
+
+    def tally(rows):
+        return {b: sum(1 for e in rows if e["bucket"] == b) for b, _l, _d in BUCKETS}
+
+    total = tally(entries)
+    live_all = [e for e in entries if not e["snap"]]
+    snap_all = [e for e in entries if e["snap"]]
+    tl = tally(live_all)
+    manifest = hashlib.sha256("".join("%s %s\n" % (r, h) for r, h, _c in
+                                     sorted(files)).encode("utf-8")).hexdigest()
+
+    rev = "n/a (not a git work tree)"
+    try:
+        rev = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=root,
+                             capture_output=True, text=True, timeout=30).stdout.strip() \
+              or rev
+    except Exception:
+        pass
+
+    L = []
+    L.append("# AXIOMS — 全库信任账（源码级）")
+    L.append("")
+    L.append("**欠账 %d 条**：手写假设 %d / 编译期计算 %d / 退化证明 %d / 退化定义 %d"
+             "（不含 %d 个快照与变体文件里的 %d 条）。"
+             % (sum(tl.values()), tl["declared"], tl["native"], tl["sorry"], tl["shell"],
+                sum(1 for f in files if is_snapshot_path(f[0])), len(snap_all)))
+    L.append("")
+    L.append("生成命令：`python lia.py --emit-axioms .`　生成时 HEAD：`%s`" % rev)
+    L.append("（HEAD 只是地点标记：本文件自身不在那个提交里，认源码以清单 sha256 为准）")
+    L.append("扫描：%d 个 `.lean` 文件，清单 sha256 `%s`" % (len(files), manifest))
+    L.append("生成时间：%s" % time.strftime("%Y-%m-%dT%H:%M:%S"))
+    L.append("")
+    L.append("## 这张表是什么，不是什么")
+    L.append("")
+    L.append("它是**源码级文本扫描**：去掉注释与字符串字面量之后，逐行数四类结构。"
+             "不跑 `lake`、不需要 Mathlib 的 oleans、不需要知道你的 toolchain——"
+             "拿到源码的人都能复算出同样的数字。")
+    L.append("")
+    L.append("它**不是**命题的真假检查，也**不是** `#print axioms` 的闭包计数。"
+             "闭包要看某条定理实际依赖了哪些公理，那是另一个更强的测量：`python lia.py -t targets.txt`。"
+             "两套数字不必相等，相等才该怀疑。")
+    L.append("")
+    L.append("四档的定义：")
+    L.append("")
+    for _b, label, desc in BUCKETS:
+        L.append("- **%s**：%s" % (label, desc))
+    L.append("")
+    L.append("另有 `propext` / `Classical.choice` / `Quot.sound` 三条标准逻辑公理，"
+             "凡用了经典逻辑的命题都带它们，不计入下表，也不值得逐条列。")
+    L.append("")
+    L.append("## 汇总")
+    L.append("")
+    L.append("最后一列是快照与变体：`archive/`、`_old_scratch_*/`、`20261007_*/`、`2026-12-15/` "
+             "这类整树副本，加上 `_before_*`、`_v10` 这类同名变体文件。本仓库两者都留了很多，"
+             "所以同一行公理会在多个文件名下各数一次；**读欠账只看前五列**，"
+             "最后一列只说明为什么总数比欠账大。每个被排除的文件连同它的条数都列在附录 B 里——"
+             "没有藏东西，只是不放进头条数字。")
+    L.append("")
+    L.append("| 目录 | 文件 | " + " | ".join(lbl for _b, lbl, _d in BUCKETS) +
+             " | 快照（文件/条） |")
+    L.append("|---|---|" + "---|" * len(BUCKETS) + "---|")
+    for d in dirs:
+        live = [e for e in entries if topkey(e["file"]) == d and not e["snap"]]
+        snap = [e for e in entries if topkey(e["file"]) == d and e["snap"]]
+        t = tally(live)
+        nf = sum(1 for f in files if topkey(f[0]) == d and not is_snapshot_path(f[0]))
+        nfs = sum(1 for f in files if topkey(f[0]) == d and is_snapshot_path(f[0]))
+        L.append("| `%s/` | %d | " % (d, nf) +
+                 " | ".join(str(t[b]) for b, _l, _d in BUCKETS) +
+                 " | %s |" % ("%d / %d" % (nfs, len(snap)) if snap else "—"))
+    live_all = [e for e in entries if not e["snap"]]
+    snap_all = [e for e in entries if e["snap"]]
+    tl = tally(live_all)
+    live_all = [e for e in entries if not e["snap"]]
+    snap_all = [e for e in entries if e["snap"]]
+    tl = tally(live_all)
+    L.append("| **合计** | **%d** | " % (len(files) - sum(
+        1 for f in files if is_snapshot_path(f[0]))) +
+        " | ".join("**%d**" % tl[b] for b, _l, _d in BUCKETS) +
+        " | **%d / %d** |" % (sum(1 for f in files if is_snapshot_path(f[0])),
+                              len(snap_all)))
+    L.append("")
+    L.append("**欠账 = %d 条**（%d 个现行文件）。含历史快照共 %d 条 / %d 个文件。"
+             % (sum(tl.values()), len(files) - sum(1 for f in files if is_snapshot_path(f[0])),
+                len(entries), len(files)))
+    L.append("")
+
+    for b, label, desc in BUCKETS:
+        rows = [e for e in entries if e["bucket"] == b and not e["snap"]]
+        snapn = sum(1 for e in entries if e["bucket"] == b and e["snap"])
+        L.append("## %s（%d）" % (label, len(rows)))
+        L.append("")
+        L.append("> %s" % desc)
+        if snapn:
+            L.append(">")
+            L.append("> 另有 %d 条位于历史快照中，不计入本表，见附录 B。" % snapn)
+        L.append("")
+        if not rows:
+            L.append("现行树中无。")
+            L.append("")
+            continue
+        has_doc = any(e.get("doc") for e in rows)
+        L.append("| 位置 | 名称 | 内容 |" + (" 作者注释 |" if has_doc else ""))
+        L.append("|---|---|---|" + ("---|" if has_doc else ""))
+        for e in sorted(rows, key=lambda x: (x["file"], x["line"])):
+            txt = e["text"].replace("|", "\\|")
+            line = "| `%s:%d` | `%s` | %s |" % (e["file"], e["line"], e["name"], txt)
+            if has_doc:
+                line += " %s |" % (e.get("doc", "").replace("|", "\\|") or "—")
+            L.append(line)
+        L.append("")
+
+    snap_entries = [e for e in entries if e["snap"]]
+    if snap_entries:
+        L.append("## 附录 B — 历史快照（不计入欠账）")
+        L.append("")
+        L.append("按文件计数。这些是过去的整树副本与同名变体，逐行列出只会让同一行源文本出现三次；"
+                 "给出文件名和条数，足够回答「这个旧副本里有什么」，也足够把它们加回头条。")
+        L.append("")
+        L.append("| 文件 | " + " | ".join(lbl for _b, lbl, _d in BUCKETS) + " | 合计 |")
+        L.append("|---|" + "---|" * len(BUCKETS) + "---|")
+        byfile = {}
+        for e in snap_entries:
+            byfile.setdefault(e["file"], []).append(e)
+        for f in sorted(byfile):
+            rows = byfile[f]
+            L.append("| `%s` | " % f +
+                     " | ".join(str(sum(1 for e in rows if e["bucket"] == b))
+                                for b, _l, _d in BUCKETS) +
+                     " | %d |" % len(rows))
+        L.append("")
+
+    L.append("## 附录 A — 参与扫描的文件（sha256）")
+    L.append("")
+    L.append("表里的每个位置都可以按这列哈希核回源码；`清单 sha256` 是这些行拼接后的哈希，"
+             "一个数字钉住整份快照。")
+    L.append("")
+    L.append("| 文件 | 行数 | sha256 |")
+    L.append("|---|---|---|")
+    for rel, h, count in sorted(files):
+        L.append("| `%s` | %d | `%s` |" % (rel, count, h[:16]))
+    L.append("")
+    L.append("（sha256 列只显示前 16 位；全值由 `清单 sha256` 覆盖，不需要逐行核对。）")
+    L.append("")
+
+    path = out_base + ".md"
+    with open(path, "w", encoding="utf-8") as fh:
+        fh.write("\n".join(L) + "\n")
+
+    if history:
+        hist = out_base + ".history.jsonl"
+        with open(hist, "a", encoding="utf-8") as fh:
+            fh.write(json.dumps({"ts": time.strftime("%Y-%m-%dT%H:%M:%S"),
+                                 "rev": rev, "files": len(files),
+                                 "manifest": manifest,
+                                 "counts": tl,               # live tree only
+                                 "total": sum(tl.values()),
+                                 "counts_with_snapshots": total,
+                                 "total_with_snapshots": sum(total.values())},
+                                ensure_ascii=False) + "\n")
+    if not quiet:
+        print("wrote %s (%d file(s), %d live entries, manifest %s)"
+              % (path, len(files), sum(tl.values()), manifest[:16]))
+        for b, label, _d in BUCKETS:
+            print("  %-10s %5d" % (label, tl[b]))
+        print("  %-10s %5d" % ("(欠账合计)", sum(tl.values())))
+    return {"path": path, "files": len(files), "manifest": manifest, "counts": tl,
+            "entries": sum(tl.values())}
+
+
+def axioms_self_check():
+    """Source-only check: a fixture whose every line a naive grep misreads."""
+    tmp = tempfile.mkdtemp(prefix="lia-axioms-")
+    ok = True
+    try:
+        os.makedirs(os.path.join(tmp, "Sub"))
+        with open(os.path.join(tmp, "Sub", "A.lean"), "w", encoding="utf-8") as fh:
+            fh.write(AXIOM_SAMPLE)
+        with open(os.path.join(tmp, "B.lean"), "w", encoding="utf-8") as fh:
+            fh.write("opaque Bodiless : Nat\n")
+        entries, files = scan_lean_tree(tmp)
+        got = {b: sum(1 for e in entries if e["bucket"] == b) for b, _l, _d in BUCKETS}
+        names = {e["name"] for e in entries if e["bucket"] == "declared"}
+        checks = [
+            ("files scanned      2 .lean files", len(files) == 2),
+            ("comment stripping  no fake_ax / no sorry from comments",
+             "fake_ax" not in names and got["sorry"] == 1),
+            ("declared           2 axioms (Real_Ax, Bodiless)",
+             got["declared"] == 2 and {"Real_Ax", "Bodiless"} <= names),
+            ("native             1 native_decide", got["native"] == 1),
+            ("shell              shell_def only, real_def spared",
+             got["shell"] == 1 and any(e["name"] == "shell_def" for e in entries)),
+            ("docstring kept     the /-- … -/ above shell_def survives",
+             any(e["name"] == "shell_def" and "placeholder" in e.get("doc", "")
+                 for e in entries)),
+            ("subdir path        Sub/A.lean, not A.lean",
+             any(e["file"] == "Sub/A.lean" for e in entries)),
+        ]
+        print("\n--emit-axioms self-check (source only, no build)")
+        for label, good in checks:
+            print("  [%s] %s" % ("PASS" if good else "FAIL", label))
+            ok = ok and good
+        return 0 if ok else 1
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
 def detect_toolchain():
     env = os.environ.get("LIA_TOOLCHAIN")
     if env:
@@ -397,10 +864,26 @@ def main():
     ap.add_argument("--keep", action="store_true", help="keep the generated probe file")
     ap.add_argument("--self-test", action="store_true",
                     help="build a scratch shell project and audit it (no project needed)")
+    ap.add_argument("--emit-axioms", nargs="?", const=".", default=None,
+                    metavar="ROOT",
+                    help="inventory the whole source tree into AXIOMS.md "
+                         "(source-level, needs no build; default root: .)")
+    ap.add_argument("--axioms-out", default="AXIOMS",
+                    help="output stem for --emit-axioms (default: AXIOMS)")
+    ap.add_argument("--no-history", action="store_true",
+                    help="do not append to AXIOMS.history.jsonl")
     args = ap.parse_args()
 
     if args.self_test:
-        sys.exit(self_test())
+        rc = axioms_self_check()
+        sys.exit(self_test() or rc)
+
+    if args.emit_axioms is not None:
+        root = args.emit_axioms
+        if not os.path.isdir(root):
+            sys.exit("error: --emit-axioms root '%s' is not a directory" % root)
+        emit_axioms(root, out_base=args.axioms_out, history=not args.no_history)
+        sys.exit(0)
 
     if not os.path.exists(args.targets):
         sys.exit("error: %s not found" % args.targets)

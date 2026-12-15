@@ -126,3 +126,25 @@ python ../../lia.py -t targets.txt -o audit-report
 ## 许可
 
 MIT，见 `LICENSE`。
+
+## 全库账：`--emit-axioms`
+
+`-t targets.txt` 回答"这条定理依赖了什么"；另一个问题是"整个库里欠了多少"。后者不需要构建：
+
+```powershell
+python lia.py --emit-axioms .            # 写 AXIOMS.md + AXIOMS.history.jsonl
+python lia.py --emit-axioms . --no-history
+```
+
+四档计数，逐条给出 `file:line` 与作者注释：手写假设（`axiom` / `constant` / 无 `:=` 的 `opaque`）、
+编译期计算（`native_decide` 一族）、退化证明（`sorry` / `admit`）、退化定义（`:= 0 / True / trivial` 常量冒充结构，启发式）。
+
+三条设计约束，都是为了这份账能被别人复算而不被我们自己讲圆：
+
+- **源码级，不跑 `lake`。** 去注释、去字符串字面量之后逐行数；拿到源码的人不需要 Mathlib 的 oleans 也能得到同样的数字。代价是宏里藏的东西数不到——这份账要说清自己是哪一种测量。
+- **快照与变体分开算。** `archive/`、`_old_scratch_*/`、`20261007_*/`、`2026-12-15/`，以及 `_before_*`、`_v10` 这类同名变体，逐文件列进附录 B 但不进头条。否则同一行 `sorry` 会在 12 个文件名下各数一次，头条数字量的就成了提交频率。
+- **哈希钉源码。** 每个文件记 sha256，另给一个覆盖全部文件的清单 sha256；表里的每个位置都能核回某一版源码。`AXIOMS.history.jsonl` 每次追加一行，走势表由它生成，不靠手抄。
+
+`--self-test` 内含七项源码级检查（注释里的 `sorry` 不许计入、`:= 42` 不许判成退化、无 `:=` 的 `opaque` 要算假设、子目录路径不许拍平……），跑一次就知道这套扫描还看不看得见。
+
+`AXIOMS.example.md` 是一个真实仓库的产出样本（1,152 个 `.lean` 文件，欠账 616 条）。

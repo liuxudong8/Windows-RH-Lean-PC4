@@ -278,3 +278,39 @@ Details, gaps and reproduction commands: `foundation/README.md`.
 ## License
 
 MIT. See `LICENSE`.
+
+## Whole-tree ledger: `--emit-axioms`
+
+`-t targets.txt` answers "what does this theorem rest on"; the other question is
+"how much does the tree owe". That one needs no build:
+
+```powershell
+python lia.py --emit-axioms .            # writes AXIOMS.md + AXIOMS.history.jsonl
+```
+
+Four buckets, each row pinned to `file:line` and carrying the author's own docstring:
+declared axioms (`axiom` / `constant` / bodiless `opaque`), computational trust
+(`native_decide` and friends), degenerate proofs (`sorry` / `admit`), and degenerate
+definitions (a `:= 0 / True / trivial` constant posing as a structure; heuristic).
+
+Three design constraints, all of them so the ledger can be recomputed by a stranger
+instead of being narrated by us:
+
+- **Source-level, no `lake`.** Comments and string literals are blanked, then lines are
+  counted. Someone holding only the sources gets the same numbers — no Mathlib oleans,
+  no toolchain guess. The price is that anything hidden behind a macro is invisible;
+  the document says which measurement it is.
+- **Snapshots and variants counted apart.** `archive/`, `_old_scratch_*/`,
+  `20261007_*/`, `2026-12-15/`, and same-name variants such as `_before_*` / `_v10`
+  are listed per file in Appendix B but kept out of the headline — otherwise one
+  `sorry` is counted twelve times under twelve filenames, and the headline measures how
+  often we committed rather than what is owed.
+- **Hashes pin the sources.** Per-file sha256 plus one manifest hash over all of them;
+  every row can be traced back to a specific revision. `AXIOMS.history.jsonl` appends a
+  line per run, so the trend is generated, never typed.
+
+`--self-test` includes seven source-only checks (a `sorry` inside a comment must not
+count, `:= 42` must not be called degenerate, a bodiless `opaque` must count as an
+assumption, subdirectory paths must not be flattened…).
+
+`AXIOMS.example.md` is real output (1,152 `.lean` files, 616 owed entries).
