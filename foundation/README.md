@@ -1,0 +1,96 @@
+# 基础重构摘要 — 2026-12-15
+
+一句话：把 `axiom Rank (E : Type) (K : Type) : ℕ` 换成 `Module.rank ℤ E(ℚ)`，
+让 37a1 与 389a1 从"抽象占位类型"变成**具体 Weierstrass 曲线 + 被 kernel 验证的有理点**。
+
+## 1. 改了什么
+
+| 文件 | 内容 |
+|---|---|
+| `foundation/Foundation.lean` | 两条曲线的具体模型、判别式、显式点、`mwRankCard`/`mwRank`、桥引理 |
+| `foundation/MWFinite.lean` | 高度函数 ⟹ 有限生成 ⟹ 秩有限的下降法接口 |
+| `foundation/_check_foundation.lean` | 12 条 `#print axioms`，可复跑 |
+| `certs/gen_indep389.py` | 389a1 两点 ℤ-无关性的高度矩阵证书 |
+| `certs/aE389_indep_cert.json` | 上述证书（200 位精度，`bsd-indep-cert/1.0`） |
+
+本目录的 `.lean` 是数学工程（`C:\proj2`，Lean `v4.34.0-rc2` + Mathlib）的**摘录**，
+不在本仓库的 lakefile 目标里，因此不参与 `lake build`；复跑需放回数学工程。
+
+## 2. 关键数字
+
+```
+Δ(W37)  = 37        37a1: [0,0,1,-1,0],  y² + y = x³ - x
+Δ(W389) = 389      389a1: [0,1,1,-2,0],  y² + y = x³ + x² - 2x
+```
+
+两者判别式均等于导子（素数级 multiplicative 约化）。
+
+闭包：**12 条声明全部只依赖 `propext` / `Classical.choice` / `Quot.sound`**，
+零数学公理、零 `native_decide`。
+
+```
+one_le_rank_of_infinite_order : 无限阶点 ⟹ 1 ≤ Module.rank ℤ M
+```
+
+这条在旧工程里是公理（`rank_ge_one_of_infinite_point`），现在是定理：走
+`Module.one_le_rank_iff`（`1 ≤ rank ↔ ∃ 单射 R →ₗ M`），取 `n ↦ n • P`。
+
+## 3. 高度矩阵证书（389a1）
+
+生成元 `P = (0,0)`、`Q = (1,0)`（PARI `ellgenerators` 给出），Néron–Tate 高度矩阵：
+
+```
+H = [[0.3270007737, 0.0585226748],
+     [0.0585226748, 0.4767116593]]
+det H   = 0.1524601779431437516…      (200 位十进制)
+eig_min = 0.3068391612…
+```
+
+`eig_min > 0` ⟹ `P, Q` 在 `E(ℚ)/tors` 中 ℤ-无关 ⟹ `rank 389a1 ≥ 2`。
+
+**交叉验证**：`det H` 就是 389a1 的调节子（挠平凡），且落在旧工程里手工填写的括号内：
+
+```
+0.1524600  ≤  0.15246017794…  ≤  0.1524602
+```
+
+该常数因此第一次有了独立来源：不再是抄来的数，而是两个生成元高度矩阵的行列式。
+
+## 4. 一条被否掉的路线（留档）
+
+曾设想用"模 p 约化的关系格下标 gcd = 1"证明两点无关。**这是错的。**
+
+设 `Λ = {(a,b) : aP + bQ = 0} ⊆ ℤ²`，`Λ_p` 为模 p 的关系格。`Λ ⊆ Λ_p` 只给出
+
+```
+[ℤ²:Λ] = [ℤ²:Λ_p] · [Λ_p:Λ]
+```
+
+即 `index(Λ)` 是 `index(Λ_p)` 的**倍数**；独立要 `index(Λ) = ∞`，而模 p 的商有限。
+**有限商永远推不出无限下标。** 独立性只能靠高度配对正定。
+
+## 5. 还缺什么
+
+1. **上界 `rank ≤ 2` 没有**：高度矩阵只给下界；上界要 `E(ℚ)/2E(ℚ)` 有限 + 生成元覆盖。
+2. **高度函数本身未在 Lean 中构造**：`fg_of_height` 只接受 `∃h` 作为参数；
+   Néron–Tate 高度（局部高度 + 交截理论）是唯一的结构性缺口。
+3. **`mwRank`（ℕ 值）的忠实性依赖 (2)**：`Cardinal.toNat` 在无限基数上取 `0`，
+   在此之前只能用 `mwRankCard`（`Cardinal`，无条件正确）。
+4. **数值证书不是 Lean 证明**：`det H > 0` 是 200 位浮点判定，
+   严格化需构造高度并证明正定，或用区间算术围死误差。
+
+## 6. 如何复跑
+
+在数学工程（含 `BSD` 库、Mathlib 已构建）里：
+
+```powershell
+lake build BSD
+lake env lean foundation\_check_foundation.lean   # 12 条闭包，应全为 3 条逻辑公理
+```
+
+证书（需 PARI/GP 2.19.x，`GP` 环境变量指向 `gp.exe`）：
+
+```powershell
+python certs\gen_indep389.py            # 打印
+python certs\gen_indep389.py --verify   # 与已存 JSON 核对
+```

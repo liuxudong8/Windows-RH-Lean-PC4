@@ -205,6 +205,7 @@ probe.lean.tmpl      the Lean probe template (imports Lean only)
 enumerate_targets.py discovery: ask the build which names exist (no regex)
 targets.txt          what to audit (template)
 examples/            omega_shell (catches a shell), clean (no deps), clean_mathlib (real Mathlib)
+foundation/          extracted notes: Rank axiom replaced by Module.rank (see foundation/README.md)
 .github/workflows/   self-test on ubuntu, python 3.10 / 3.12
 ```
 
@@ -223,6 +224,56 @@ Not verified on a clean machine: `examples/clean_mathlib`. Its committed
 multi-gigabyte download and the first build compiles ~640 modules (or fetches
 cached oleans with `lake exe cache get`). Treat that example as a worked sample,
 not as a guaranteed-smooth first experience.
+
+## Companion: coefficient certificates (`certs/`)
+
+`lia.py` audits the **logical** layer: what a theorem's proof rests on. It cannot
+tell you whether an 800-line hardcoded coefficient table is *correct* — that is a
+data-layer hole, and `#print axioms` says nothing about it.
+
+`certs/` closes that gap with two worked examples:
+
+| certificate | curve | conductor | size | coefficients |
+|---|---|---|---|---|
+| `aE389_cert.json` | `y²+y = x³+x²−2x` | 389 (rank 2) | 139 primes → 800 terms | `9b69f923…` |
+| `aE37_cert.json` | `y²+y = x³−x` | 37 (rank 1) | 25 primes → 100 terms | `e62da89c…` |
+
+All composite coefficients follow from the prime-level `a_p` by Hecke recursion,
+so the certificate only has to certify the primes.
+
+```bash
+cd certs
+python gen_aE389_cert.py --verify     # 389a1: 0.1 s, stdlib only; exit 0 = reproduced
+python gen_aE37_cert.py  --verify     # 37a1:  0.1 s
+```
+
+Each `a_p` is computed by two independent algorithms (Legendre-sum vs.
+y-solution-count table; optionally a third via PARI `ellcard`), which must agree
+item by item. The conductor prime p = N uses a cone-split criterion instead of
+point counting, because the curve is singular there and the point-count formula
+does not apply (`a_389 = +1` split, `a_37 = −1` non-split). The JSON carries a
+SHA-256 over all coefficients, so the table can be checked without checking the
+generator.
+
+Run `--check-lean` inside a Lean project that has `BSD/aE389_table.lean` /
+`BSD/aE_table.lean` and the script will also parse the Lean source and diff it
+against the certificate (currently 800/800 and 100/100 identical).
+
+## Companion: foundation notes (`foundation/`)
+
+`foundation/` records a foundation change on the math side: the opaque
+`axiom Rank (E : Type) (K : Type) : ℕ` was replaced by `Module.rank ℤ E(ℚ)`
+on two concrete Weierstrass curves (37a1, 389a1), with explicit rational points
+whose equations are checked by the kernel. All 12 declarations close over
+`propext` / `Classical.choice` / `Quot.sound` only — no mathematical axioms,
+no `native_decide`.
+
+The ℤ-independence of the two 389a1 generators `(0,0)`, `(1,0)` is certified by a
+Néron–Tate height matrix; its determinant, `0.1524601779431437516…`, reproduces the
+regulator constant that was previously typed in by hand. Independence cannot be
+certified by reduction mod p — a finite quotient never witnesses an infinite index.
+
+Details, gaps and reproduction commands: `foundation/README.md`.
 
 ## License
 
