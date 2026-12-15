@@ -237,3 +237,21 @@ proj_logHeight_addSubMap_sym2x    同上，射影版（Projectivization.logHeigh
 3. 上下界两块分处两个 `have` 时，`linarith` 看不见 `h(mid)` 与 `h(addSubMap∘sym2x)` 相等，
    要显式给等式（`logHeight_addSubMap_sym2x_eq`）。
 4. `abs_le.mp` 的 `.1` 配 `le_abs_self`，不要用 `neg_abs_le`（方向反）。
+
+## §12 Stoll 第 1 条的拆账：候选集有限性是定理，其余仍是 axiom
+
+`foundation/DescentBound.lean`。Stoll 第 1 条（`E(ℚ)/2E(ℚ)` 有限 + 2-下降）在库里被压成
+一条 axiom `SelmerLayer.sel2_rank_bound (E) : 2 ^ Rank E ℚ ≤ SelPOrder E 2`，它同时装着
+`E[2](ℚ)=0`、Kummer 单射、`Sel₂` 有限三件事。本文件只把第三件的算术内核做成定理：
+
+* `cand S := S.powerset.image (fun T => T.prod id)`（`∏_{p∈T} p`，`T ⊆ S`）；
+* `mem_cand_of_squarefree`：无平方因子 + 素支撑 ⊆ `S` ⟹ `n ∈ cand S`（`#print axioms` 只有逻辑公理）；
+* `sunit_squareclass_finite`：`∃ L, #L ≤ 2^|S|` 且所有 S-无平方数都在 `L` 里（同上）；
+* `rank_le_of_sel_cand`：`SelPOrder E 2 ≤ 2·#(cand S)` ⟹ `Rank E ℚ ≤ |S|+1`；
+* `rank_le_three_389`：389a1 上 `S = {2,389}`（`2N = 778`）⟹ `rank ≤ 3`。
+
+**口径**：候选集只给到 `rank ≤ 3`。`8 → 4` 要 `p = 2, 389, ∞` 的局部可解性（Hilbert 符号 /
+`ℚ₂` 四次型），是计算而不是纯算术，得走外部证书。现有 `rank ≤ 2` 仍走
+`sel2_order_four_389`（精确 `#Sel₂ = 4`，数据锚点），本文件不替代它，只把"有限性"从 axiom
+里挪出一半。剩余真缺口：Mordell–Weil 群对象（`Rank` 是裸 axiom 函数）、
+`H¹(ℚ, E[2])` 的 Kummer 正合列、以及 8→4 的局部可溶性证书。
