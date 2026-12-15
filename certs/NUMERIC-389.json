@@ -1,0 +1,46 @@
+{
+  "boxes": {
+    "omega389": {
+      "hi": "4980425121711/1000000000000",
+      "hi_decimal": "4.980425121711000",
+      "lo": "498042512171/100000000000",
+      "lo_decimal": "4.980425121710000"
+    },
+    "reg389": {
+      "hi": "190575222429/1250000000000",
+      "hi_decimal": "0.152460177943200",
+      "lo": "1524601779431/10000000000000",
+      "lo_decimal": "0.152460177943100"
+    }
+  },
+  "checks_passed": true,
+  "curve": "389a1",
+  "derived": {
+    "n0": "1.128646617945",
+    "omega_reg_max": "949145625361053222056019/1250000000000000000000000",
+    "omega_reg_min": "759316500288192074954701/1000000000000000000000000",
+    "width": "6.505e-13"
+  },
+  "lean_module": "BSD/Numeric.lean",
+  "lmfdb": {
+    "omega": {
+      "field": "Real period（全实周期，两个分支之和）",
+      "url": "https://www.lmfdb.org/EllipticCurve/Q/389/a/1",
+      "value": "4.98042512171"
+    },
+    "reg": {
+      "field": "Regulator",
+      "url": "https://www.lmfdb.org/EllipticCurve/Q/389/a/1",
+      "value": "0.152460177943"
+    }
+  },
+  "note": "Lean 只能证端点之间的不等式；端点是否包含真值由本证书负责。端点改一位而不同步本文件，verify_boxes.py 会失败。",
+  "schema": "bsd-numeric-boxes/0.1",
+  "sha256_of_body": "0198327f01891c98f6e0b45512dbeb529552c5df5285cb6d3e7325d96fcd129d",
+  "truth": {
+    "omega": "4.98042512171010987",
+    "omega_reg_product": "0.75931650028842679",
+    "reg": "0.15246017794314376",
+    "source": "PARI/GP 2.19.1, \\p 90, 截取 80 位"
+  }
+}
