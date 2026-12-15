@@ -151,3 +151,28 @@ python certs\gen_indep389.py --verify   # 与已存 JSON 核对
 `h(sym2x P Q) ≤ h(P) + h(Q) + O(1)`（系数必须是 1；"每坐标 ≤ h₁+h₂ 再求和"给 3 倍，无用）。
 反向界走"`x_P` 是 `X² − tX + s` 的根"即可。
 
+
+## 9. 追加（2026-12-16 晚）：双次数 (1,1) 的尖锐界，第 3 条的块 (ii) 已闭
+
+`foundation/Bidegree11.lean`（namespace `Height`，任意 `[Field K] [AdmissibleAbsValues K]`）：
+
+```
+mulHeight_three_mul_add_le : mulHeight ![a*b, a+b, 1] ≤ 2 ^ totalWeight K * mulHeight₁ a * mulHeight₁ b
+logHeight_three_mul_add_le : logHeight ![a*b, a+b, 1] ≤ totalWeight K * log 2 + logHeight₁ a + logHeight₁ b
+```
+
+**系数是 1**，对 `K = ℚ` 常数就是 `log 2 = 0.6931…`。公理闭包
+`[propext, Classical.choice, Quot.sound]`，无自定义公理、不沾 `Curve389a1`。
+
+证明要点（三个坑，别人要复刻会踩）：
+1. 不能"分坐标估"：先拆 `⨆ᵢ` 再相加会得到 `2(h₁a+h₁b)`，整条链变成 `4(hP+hQ)`，对下降法无用。
+   必须逐位先合并 `⨆`，再对位求积（`prod_map_le_prod_map₀` + `finprod_le_finprod`）。
+2. 阿基米德位因子 `2`（`|a+b| ≤ |a|+|b|`），非阿基米德位因子 `1`（`v(a+b) ≤ max`）。
+3. `hasFiniteMulSupport` 类字段只对 `x ≠ 0` 给有限性 ⇒ `a=0 / b=0 / a+b=0` 三支必须前置单独收，
+   且退化引理要在**乘法层**（`mulHeight_cons_zero`），写对数层会因定理是乘法形而 rw 失败。
+
+证书 `certs/check_bideg_constant.py`：4032 样本（随机有理数 + 389a1 真实点对的 x-坐标），
+退出码 0；`h₁a+h₁b` 在 1500 样本上不够（最大差 0.381）；`(a,b)=(1,1)` 处取等 ⇒ `log 2` 既充分又必需。
+
+剩下：`d²` 公共因子的射影高度不变性（把 §8 的 `addSubMap ∘ sym2x = d²·(c₀,c₁,c₂)` 接回点）
++ 反向界 `h(P) ≤ h(sym2x P Q) + O(1)`。两块都是初等搬运，不是分析缺口。
