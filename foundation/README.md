@@ -176,3 +176,35 @@ logHeight_three_mul_add_le : logHeight ![a*b, a+b, 1] ≤ totalWeight K * log 2 
 
 剩下：`d²` 公共因子的射影高度不变性（把 §8 的 `addSubMap ∘ sym2x = d²·(c₀,c₁,c₂)` 接回点）
 + 反向界 `h(P) ≤ h(sym2x P Q) + O(1)`。两块都是初等搬运，不是分析缺口。
+
+## 10. 追加（2026-12-16 夜）：块 (i′)(iii) 收尾，第 3 条全闭
+
+`foundation/Bidegree11.lean` 新增反向界与两面夹，`foundation/PointHeight.lean` 新文件把
+`sym2x` 接回 `Projectivization.logHeight`。九条定理，公理闭包全部 `[propext, Classical.choice, Quot.sound]`：
+
+```
+mulHeight_three_mul_add_le        h[ab:a+b:1] ≤ 2^W · h₁a · h₁b
+logHeight_three_mul_add_le        ≤ W·log2 + h₁a + h₁b
+le_mulHeight_three_mul_add        h₁a ≤ 2^W · h[ab:a+b:1]        (a,b,a+b ≠ 0)
+le_logHeight_three_mul_add        h₁a ≤ W·log2 + h[ab:a+b:1]
+logHeight_three_mul_add_sandwich  h₁a + h₁b ≤ 2h[ab:a+b:1] + 2W·log2
+logHeight_mk_smul                 h[c•x] = h[x]                  (c ≠ 0)
+logHeight_addSubMap_sym2x_eq      h(addSubMap ∘ sym2x P Q) = h[x₊x₋ : x₊+x₋ : 1]
+logHeight_addSubMap_sym2x_le      ≤ h₁x(P+Q) + h₁x(P−Q) + W·log2
+proj_logHeight_addSubMap_sym2x    同上，射影版（Projectivization.logHeight_mk）
+```
+
+反向界的来源：`a` 是 `X² − (a+b)X + ab` 的根，逐位 `|a|² ≤ 2|a|N`（阿基米德）/
+`|a|² ≤ |a|N`（非阿基米德，平方根被 `N ≥ 1` 吃掉），开掉一个 `|a|` 即得。
+
+复刻会踩的三个坑（新）：
+1. `⨆` 的**下界**必须 `le_ciSup hbd i` 并显式给 `hbd : BddAbove (Set.range f)`
+   （`(Set.finite_range _).bddAbove`）。用 `le_iSup` 会要 `CompleteLattice ℝ`（不存在），
+   `le_ciSup ⟨_,_⟩` 会撞实例菱形。上界方向 `ciSup_le` 无此问题。
+2. `le_or_lt` 在本 toolchain 不存在，用 `le_or_gt`。
+3. `logHeight_smul_eq_logHeight` 的模式是 `c • x`；把向量写成 `fun i => c * x i` 会 rw 不上，
+   必须陈述 `= c • ![·,·,1]`。
+
+证书 `certs/check_bideg_constant.py` 扩展到四项断言（正向上界、`log 2` 必要性、反向界、两面夹），
+退出码仍为 0。注意口径：正向界在 `(a,b)=(1,1)` 处**取等**（尖）；反向界在样本上最坏差 `−log 2`，
+即我们声称的常数是**保守**的，不声称最优。

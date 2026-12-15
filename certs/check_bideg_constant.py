@@ -155,7 +155,36 @@ for a, b, l, r in bare_fails[:5]:
 
 ok_slack = worst <= 1e-9            # the log2 bound holds
 ok_sharp = len(bare_fails) > 0      # the log2 really cannot be dropped
+
+# ---- 反向界（§六）：h1 a <= log 2 + logHeight[ab,a+b,1]，对 a 和 b 都查 ----
+rev_worst = -1e9
+rev_worstpair = None
+sand_worst = -1e9
+skipped_rev = 0
+for a, b in samples:
+    h = logHeight_three(a * b, a + b)
+    if h is None:
+        skipped_rev += 1
+        continue
+    for x in (a, b):
+        d = height1(x) - (LOG2 + h)
+        if d > rev_worst:
+            rev_worst, rev_worstpair = d, (a, b, x)
+    d2 = (height1(a) + height1(b)) - (2 * h + 2 * LOG2)
+    if d2 > sand_worst:
+        sand_worst = d2
+
+print()
+print(f"reverse: max ( h1 x - (log 2 + h[ab,a+b,1]) ) = {rev_worst:.6f}   (<= 0 required)")
+print(f"reverse worst                     : a={rev_worstpair[0]} b={rev_worstpair[1]} x={rev_worstpair[2]}")
+print(f"sandwich: max ( h1a+h1b - (2h + 2 log 2) ) = {sand_worst:.6f}   (<= 0 required)")
+print(f"reverse samples skipped           : {skipped_rev}")
+ok_rev = rev_worst <= 1e-9
+ok_sand = sand_worst <= 1e-9
+
 print()
 print("SHARP BOUND HOLDS" if ok_slack else "SHARP BOUND VIOLATED")
 print("CONSTANT log 2 IS NECESSARY" if ok_sharp else "constant log 2 seems unnecessary on this sample")
-sys.exit(0 if (ok_slack and ok_sharp) else 1)
+print("REVERSE BOUND HOLDS" if ok_rev else "REVERSE BOUND VIOLATED")
+print("SANDWICH HOLDS" if ok_sand else "SANDWICH VIOLATED")
+sys.exit(0 if (ok_slack and ok_sharp and ok_rev and ok_sand) else 1)
