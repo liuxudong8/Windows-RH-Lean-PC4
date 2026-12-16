@@ -1,414 +1,146 @@
 {
-  "conductor": 389,
-  "controls": [
-    {
-      "expect": "∞ 处不可解（首项 < 0）",
-      "quartic": "-x^4 - 1",
-      "real_witness_found": false
-    },
-    {
-      "expect": "p = 2 处查不到点（单位部 3 ≢ 1 mod 8）",
-      "p2_witness_found": false,
-      "quartic": "3*x^4 + 3"
-    }
-  ],
-  "curve": "389a1",
-  "discriminant": "389",
-  "families": [
-    {
-      "D": "1",
-      "basis_size": 2,
-      "conductor": "389",
-      "covers": [
-        "x^4 - 4*x^3 - 2*x^2 + 8*x + 1",
-        "x^4 - 4*x^3 + 10*x^2 + 1"
-      ],
-      "d": "1",
-      "local": [
-        {
-          "places": {
-            "p2": {
-              "witness": {
-                "R_x": "1",
-                "unit_mod": "1",
-                "v_p": 0,
-                "x": "0"
-              },
-              "witness_found": true
-            },
-            "p389": {
-              "witness": {
-                "R_x": "1",
-                "unit_mod": "1",
-                "v_p": 0,
-                "x": "0"
-              },
-              "witness_found": true
-            },
-            "real": {
-              "witness": {
-                "R_x": "2812481",
-                "x": "-40"
-              },
-              "witness_found": true
-            }
-          },
-          "quartic": "x^4 - 4*x^3 - 2*x^2 + 8*x + 1"
-        },
-        {
-          "places": {
-            "p2": {
-              "witness": {
-                "R_x": "1",
-                "unit_mod": "1",
-                "v_p": 0,
-                "x": "0"
-              },
-              "witness_found": true
-            },
-            "p389": {
-              "witness": {
-                "R_x": "1",
-                "unit_mod": "1",
-                "v_p": 0,
-                "x": "0"
-              },
-              "witness_found": true
-            },
-            "real": {
-              "witness": {
-                "R_x": "2832001",
-                "x": "-40"
-              },
-              "witness_found": true
-            }
-          },
-          "quartic": "x^4 - 4*x^3 + 10*x^2 + 1"
-        }
-      ],
-      "selmer_order": 4
-    },
-    {
-      "D": "-4",
-      "basis_size": 1,
-      "conductor": "6224",
-      "covers": [
-        "-x^4 + 4*x^3 + 2*x^2 - 8*x - 1"
-      ],
-      "d": "-1",
-      "local": [
-        {
-          "places": {
-            "p2": {
-              "witness": {
-                "R_x": "-988",
-                "unit_mod": "9",
-                "v_p": 2,
-                "x": "7"
-              },
-              "witness_found": true
-            },
-            "p389": {
-              "witness": {
-                "R_x": "-1",
-                "unit_mod": "524320466699664691680",
-                "v_p": 0,
-                "x": "0"
-              },
-              "witness_found": true
-            },
-            "real": {
-              "witness": {
-                "R_x": "4",
-                "x": "-1"
-              },
-              "witness_found": true
-            }
-          },
-          "quartic": "-x^4 + 4*x^3 + 2*x^2 - 8*x - 1"
-        }
-      ],
-      "selmer_order": 2
-    },
-    {
-      "D": "8",
-      "basis_size": 1,
-      "conductor": "24896",
-      "covers": [
-        "x^4 - x^3 - x^2 + x + 2"
-      ],
-      "d": "2",
-      "local": [
-        {
-          "places": {
-            "p2": {
-              "witness": {
-                "R_x": "35492",
-                "unit_mod": "169",
-                "v_p": 2,
-                "x": "14"
-              },
-              "witness_found": true
-            },
-            "p389": {
-              "witness": {
-                "R_x": "482",
-                "unit_mod": "482",
-                "v_p": 0,
-                "x": "5"
-              },
-              "witness_found": true
-            },
-            "real": {
-              "witness": {
-                "R_x": "2622362",
-                "x": "-40"
-              },
-              "witness_found": true
-            }
-          },
-          "quartic": "x^4 - x^3 - x^2 + x + 2"
-        }
-      ],
-      "selmer_order": 2
-    },
-    {
-      "D": "-8",
-      "basis_size": 0,
-      "conductor": "24896",
-      "covers": [],
-      "d": "-2",
-      "local": [],
-      "selmer_order": 1
-    },
-    {
-      "D": "389",
-      "basis_size": 1,
-      "conductor": "151321",
-      "covers": [
-        "389*x^4 - 1556*x^3 - 778*x^2 + 3112*x + 389"
-      ],
-      "d": "389",
-      "local": [
-        {
-          "places": {
-            "p2": {
-              "witness": {
-                "R_x": "45124",
-                "unit_mod": "17",
-                "v_p": 2,
-                "x": "5"
-              },
-              "witness_found": true
-            },
-            "p389": {
-              "witness": {
-                "R_x": "54873382909",
-                "unit_mod": "362629",
-                "v_p": 2,
-                "x": "110"
-              },
-              "witness_found": true
-            },
-            "real": {
-              "witness": {
-                "R_x": "1094055109",
-                "x": "-40"
-              },
-              "witness_found": true
-            }
-          },
-          "quartic": "389*x^4 - 1556*x^3 - 778*x^2 + 3112*x + 389"
-        }
-      ],
-      "selmer_order": 2
-    },
-    {
-      "D": "-1556",
-      "basis_size": 2,
-      "conductor": "2421136",
-      "covers": [
-        "-389*x^4 - 1556*x^3 + 778*x^2 + 3112*x - 389",
-        "206*x^4 - 210*x^3 + 1252*x^2 + 384*x + 6124"
-      ],
-      "d": "-389",
-      "local": [
-        {
-          "places": {
-            "p2": {
-              "witness": {
-                "R_x": "-403004",
-                "unit_mod": "113",
-                "v_p": 2,
-                "x": "5"
-              },
-              "witness_found": true
-            },
-            "p389": {
-              "witness": {
-                "R_x": "-2390768296436",
-                "unit_mod": "524320466699648892365",
-                "v_p": 2,
-                "x": "279"
-              },
-              "witness_found": true
-            },
-            "real": {
-              "witness": {
-                "R_x": "7780",
-                "x": "-3"
-              },
-              "witness_found": true
-            }
-          },
-          "quartic": "-389*x^4 - 1556*x^3 + 778*x^2 + 3112*x - 389"
-        },
-        {
-          "places": {
-            "p2": {
-              "witness": {
-                "R_x": "5644900",
-                "unit_mod": "153",
-                "v_p": 2,
-                "x": "13"
-              },
-              "witness_found": true
-            },
-            "p389": {
-              "witness": {
-                "R_x": "6124",
-                "unit_mod": "6124",
-                "v_p": 0,
-                "x": "0"
-              },
-              "witness_found": true
-            },
-            "real": {
-              "witness": {
-                "R_x": "542793964",
-                "x": "-40"
-              },
-              "witness_found": true
-            }
-          },
-          "quartic": "206*x^4 - 210*x^3 + 1252*x^2 + 384*x + 6124"
-        }
-      ],
-      "selmer_order": 4
-    },
-    {
-      "D": "3112",
-      "basis_size": 1,
-      "conductor": "9684544",
-      "covers": [
-        "389*x^4 - 389*x^3 - 389*x^2 + 389*x + 778"
-      ],
-      "d": "778",
-      "local": [
-        {
-          "places": {
-            "p2": {
-              "witness": {
-                "R_x": "3466768",
-                "unit_mod": "97",
-                "v_p": 4,
-                "x": "10"
-              },
-              "witness_found": true
-            },
-            "p389": {
-              "witness": {
-                "R_x": "8004901782298",
-                "unit_mod": "52900138",
-                "v_p": 2,
-                "x": "379"
-              },
-              "witness_found": true
-            },
-            "real": {
-              "witness": {
-                "R_x": "1020098818",
-                "x": "-40"
-              },
-              "witness_found": true
-            }
-          },
-          "quartic": "389*x^4 - 389*x^3 - 389*x^2 + 389*x + 778"
-        }
-      ],
-      "selmer_order": 2
-    },
-    {
-      "D": "-3112",
-      "basis_size": 0,
-      "conductor": "9684544",
-      "covers": [],
-      "d": "-778",
-      "local": [],
-      "selmer_order": 1
-    }
-  ],
-  "findings": {
-    "all_recorded_covers_locally_soluble": true,
-    "covers_total": 8,
-    "families": 8,
-    "twist_selmer_orders": {
-      "-1": 2,
-      "-2": 1,
-      "-389": 4,
-      "-778": 1,
-      "1": 4,
-      "2": 2,
-      "389": 2,
-      "778": 2
-    }
-  },
-  "lean_module": "BSD/DescentBound.lean",
-  "localred": {
-    "p2": "[0, 1, [1, 0, 0, 0], 1]",
-    "p389": "[1, 5, [1, 0, 0, 0], 1]"
-  },
-  "model": "y^2 + y = x^3 + x^2 - 2*x",
-  "model_ainvs": [
+  "ainvs": [
     0,
     1,
     1,
     -2,
     0
   ],
-  "note": "sha256_of_body = 去掉该字段后 json.dumps(sort_keys=True, indent=2) 的 sha256。",
-  "open": "未做反向（障碍）判定：tester 给不出点只记 `witness_found: false`，不是不可解证明。逐类（哪几个 Selmer 元素）的表需要 2-cover 的群律，PARI 未公开该接口。",
-  "pari": {
-    "commands": [
-      "E = ellinit([0,1,1,-2,0])",
-      "ellrank(E,2)",
-      "ell2cover(E)",
-      "elltwist(E,D) + ell2cover",
-      "elllocalred(E,p)"
-    ],
-    "doc_ell2cover": "returns a basis of the set of every[where] locally soluble 2-covers of E; each cover [R,P] with y^2-R(x) a quartic",
-    "raw": {
-      "Ecovers": "[x^4 - 4*x^3 - 2*x^2 + 8*x + 1, x^4 - 4*x^3 + 10*x^2 + 1]",
-      "ellrank2": "[2, 2, 0, [[-2, 0], [4, 8]]]"
+  "audit_script": "certs/audit_sel2_389.py",
+  "c4": 112,
+  "c6": -856,
+  "calibration": {
+    "37a1": {
+      "covers": 1,
+      "rank_window": [
+        1,
+        1
+      ]
     },
-    "version": "[2, 19, 1]"
+    "5077a1": {
+      "covers": 3,
+      "rank_window": [
+        3,
+        3
+      ]
+    }
   },
-  "retraction": {
-    "corrected": "正确的对象是 2-cover 四次型 y² = R(x)，构成 F₂-向量空间，ell2cover 给基；#Sel₂ = 2^{#基} = 4。",
-    "lean_impact": "BSD/DescentBound.lean 的定理都是条件式（假设 ⟹ 结论），不受影响；但文档里『389a1 盲候选 = 8 ⟹ rank ≤ 3』不能作为无条件声明，已改口径。",
-    "reason": "389a1 的 E[2](ℚ) = 0：2-分点需 4x³+4x²−8x+1 = 0，该三次式无有理根（有理根候选 ±1, ±1/2, ±1/4 全不是根）。",
-    "withdrawn": "v0.1 把候选集写成 `d | 2N` 的 8 个 ℚ*/ℚ*² 类，并按此做 8 → 4 的表。该模型属于有有理 2-挠的曲线的 2-同源下降，对 389a1 不成立。"
+  "conductor": 389,
+  "curve": "389a1",
+  "falsifier": "python certs/audit_sel2_389.py   (exit 0 且末行为 \"status\": \"PASS\"；任一条 assert 失败即本证书作废)",
+  "gp": {
+    "path": "C:\\Program Files (x86)\\Pari64-2-19-1\\gp.exe",
+    "raw": "covers_len=2\nr1=2\nr2=2\ns=0\ntors=1\ncond=389\nc37=1\nr37a=1\nr37b=1\nc5077=3\nr5077a=3\nr5077b=3",
+    "version": "2.19.1"
   },
-  "root_number": "1",
-  "schema": "bsd-sel2-2descent/0.2",
+  "history": {
+    "v0.1": "已撤回：把候选集写成 d | 2N 的 8 个 Q*/Q*^2 类（那是 E[2] ≠ 0 的 2-同源下降模型）。",
+    "v0.2": "已撤回：twist 族的 families 表（8 个族、covers 计数）描述的是扭曲线的 Selmer 集，不是 389a1 本身的 Sel_2；且把 #Sel_2 写成 2^#basis 时未说明这依赖 Sha[2] = 1。",
+    "v0.3": "本版：改为 rank-window 论证（r1 = r2 = 2），不需要 Sha 输入；并补上不变量审计（Jac(C) ≅ E）与局部见证；ell2cover 的语义用 37a1 / 5077a1 校准。"
+  },
+  "lean": {
+    "axiom_pinned": "BSD.Sha11_389.sel2_order_four_389 : SelPOrder Curve389a1 2 = 4",
+    "lean_checkable_part": "BSD/Sel2Audit389.lean（四次型不变量与局部见证的整数算术）",
+    "not_lean_internal": [
+      "SelPOrder 是不透明公理函数，其取值只能在 Lean 外部钉住",
+      "dim Sel_2 <= 2（2-下降上界）需要 Selmer 群的群结构与局部条件，Mathlib 无",
+      "rank <= dim Sel_2 需要 Kummer 单射 + 正合列，Mathlib 无 profinite Galois 上同调"
+    ]
+  },
+  "model": "y^2 + y = x^3 + x^2 - 2*x",
+  "route_A_rank_window": {
+    "argument": "rank <= dim Sel_2 <= r2 = 2 and rank = r1 = 2, hence dim Sel_2 = 2",
+    "r1": 2,
+    "r2": 2,
+    "selmer_order": 4
+  },
+  "route_B_covers": {
+    "basis_size": "2",
+    "covers": {
+      "C1": [
+        1,
+        -4,
+        -2,
+        8,
+        1
+      ],
+      "C2": [
+        1,
+        -4,
+        10,
+        0,
+        1
+      ]
+    }
+  },
+  "route_C_invariants": {
+    "C1": {
+      "I": 112,
+      "J": -1712,
+      "c4_ratio": 1296,
+      "c6_ratio": 46656,
+      "isomorphic_to_389a1": true,
+      "jac_c4": 145152,
+      "jac_c6": -39937536,
+      "jacobian": "y^2 = x^3 + (-3024)x + (46224)"
+    },
+    "C2": {
+      "I": 112,
+      "J": -1712,
+      "c4_ratio": 1296,
+      "c6_ratio": 46656,
+      "isomorphic_to_389a1": true,
+      "jac_c4": 145152,
+      "jac_c6": -39937536,
+      "jacobian": "y^2 = x^3 + (-3024)x + (46224)"
+    }
+  },
+  "route_D_locality": {
+    "C1": {
+      "R0": 1,
+      "R_real": 2812481,
+      "hasse_note": "p >= 7, p != 389: quartic is smooth over Z_p (disc = 2^8*389) and #C(F_p) >= p+1-2sqrt(p) > 0",
+      "integral_point": [
+        0,
+        1,
+        "R(0) = 1, so (0,1) is on the quartic"
+      ],
+      "p2_mod8": 1,
+      "p2_passes_mod8_test": true,
+      "p389": {
+        "square_mod_p": true,
+        "v": 0
+      },
+      "real_positive": true,
+      "real_x": -40
+    },
+    "C2": {
+      "R0": 1,
+      "R_real": 2832001,
+      "hasse_note": "p >= 7, p != 389: quartic is smooth over Z_p (disc = 2^8*389) and #C(F_p) >= p+1-2sqrt(p) > 0",
+      "integral_point": [
+        0,
+        1,
+        "R(0) = 1, so (0,1) is on the quartic"
+      ],
+      "p2_mod8": 1,
+      "p2_passes_mod8_test": true,
+      "p389": {
+        "square_mod_p": true,
+        "v": 0
+      },
+      "real_positive": true,
+      "real_x": -40
+    }
+  },
+  "schema": "bsd-sel2-2descent/0.3",
   "selmer": {
-    "doc": "两条 PARI 路线：#Sel2 = 2^{#ell2cover 基} 与 2^{ellrank 的第二分量 s}。",
+    "corroborating": "route B: #ell2cover = 2 and Sel_2 = 2^2",
+    "dim_over_F2": 2,
     "implied_rank_bound": 2,
     "order": 4,
-    "route_basis_size": 2,
-    "route_ellrank_s": 2,
-    "routes_agree": true
+    "primary_argument": "route A: ellrank(E,2) = [r1,r2,s,L] with r1 = r2 = 2; rank <= dim Sel_2 <= r2 gives dim Sel_2 = 2",
+    "sha_input_needed": false
   },
-  "sha256_of_body": "2f4db7b0ae8ccbc02d6889c8eb0a16dd6f1fc1f962bf57fe12a272bff5cd2546",
-  "torsion_order": "1"
+  "sha256_of_body": "da3d5f6e60318704626e684b58224255be443d006c9927767ea1be69c2293689"
 }

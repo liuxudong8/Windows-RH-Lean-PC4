@@ -322,8 +322,22 @@ theorem rank_ge_two_of_points_Q : PointsIndependentQ389 → 2 ≤ Rank Curve389a
 theorem rank_ge_two_389_Q : 2 ≤ Rank Curve389a1 Rat :=
   rank_ge_two_of_points_Q points_independent_q_389
 
-/-- |Sel₂(389a1)| = 4：A*/A*² 枚举 + 类数 h = 1 + N 条件 ⟹ |H¹| = 4，正合列 + rank = 2
-    ⟹ |Sel₂| = 4（纯 Python 独立复算，数据锚点；证据块见本文件 G4 节）。 -/
+/-- |Sel₂(389a1)| = 4。
+
+    **口径（2026-12-17 修，见 §37.10）**：旧注释的"A*/A*² 枚举 + 类数 h = 1 ⟹ |H¹| = 4"
+    属于 E[2] ≠ 0 的 2-同源下降模型，对 389a1（E[2](ℚ) = 0）不成立，已废弃。
+    现行的、可复算的论证是 rank-window 论证，**不需要 Ш[2] 输入**：
+
+    · `ellrank(E,2) = [r1, r2, s, L]`，实测 `r1 = r2 = 2`；
+    · `rank ≤ dim Sel₂ ≤ r2`（上界即 2-下降的 Selmer 界），故 `dim Sel₂ = 2`，
+      于是 `#Sel₂ = 2² = 4`；旁证：`ell2cover` 基大小为 2。
+
+    证书：`certs/SEL2-389.json` v0.3（`sha256_of_body = da3d5f6e…3689`，
+    文件 sha256 见 `certs/SHA256SUMS`），复算命令 `python certs/audit_sel2_389.py`。
+    kernel 内可查的那一半（两条四次型的不变量 `(I,J) = (112, −1712)`、
+    `Jac(C) = E389` 的 `6⁴/6⁶` 标度、以及局部见证的整数）在 `BSD/Sel2Audit389.lean`。
+    本文件保留 `axiom`，因为 `SelPOrder` 是不透明函数，且 `dim Sel₂ ≤ 2` 所需的下降
+    群结构 / 局部条件不在 Mathlib 里。 -/
 axiom sel2_order_four_389 : SelPOrder Curve389a1 2 = 4
 
 /-- rank_{ℚ}(389a1) ≤ 2：`2^rank ≤ #Sel₂ = 4 = 2²`，pow 单调双向（**真证**）。 -/
