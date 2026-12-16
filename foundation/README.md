@@ -271,3 +271,26 @@ proj_logHeight_addSubMap_sym2x    同上，射影版（Projectivization.logHeigh
 与 389a1 的 `Sel₂` 是否等于 4 无关。`rank_le_three_389` 一律按条件式读，
 其假设对 389a1 未获证、也不再被解释成"8 类候选"。
 真缺口变成：2-cover 的**群律**（"哪个元素对哪个四次型"），`PARI` 未公开。
+
+## §13 换地基第一块：`MW389` 群对象 + `E[2](ℚ) = 0`（`foundation/MordellWeil.lean`）
+
+`foundation/DescentBound.lean` 拆的是"`Sel₂` 有限"那一半；本文件拆的是更前面的一件：
+**曲线本身不是对象**。锚点层写的是 `axiom Curve389a1 : Type`、`axiom Rank (E : Type) (K : Type) : ℕ`，
+于是 2-下降只能整包成 `sel2_rank_bound`。这里换成真的 `WeierstrassCurve ℚ`：
+
+| 条目 | 内容 | 闭包 |
+|---|---|---|
+| `E389` | `a = [0,1,1,−2,0]`，真模型 | — |
+| `E389_Δ` | `E389.Δ = 389`（与 PARI `disc` 一致） | 逻辑公理 |
+| `instIsEllipticE389` | `Δ ≠ 0` ⟹ `IsElliptic` | 逻辑公理 |
+| `MW389` | `E389.toAffine.Point`，`AddCommGroup` 由 Mathlib 给 | — |
+| `cubic_no_rat_root` | `4x³+4x²−8x+1 ≠ 0` on `ℚ`（有理根定理：`q ∣ 4`，`p.natAbs = 1`） | 逻辑公理 |
+| `add_self_eq_zero_iff` | `P+P = 0 ⟺ y = negY x y` | 逻辑公理 |
+| `two_torsion_eq_zero` | `∀ P, 2 • P = 0 → P = 0`，即 `E[2](ℚ) = 0` | 逻辑公理 |
+
+挂账只有一条，且是标准陈述：`mw_finite : Module.Finite ℤ MW389`（Mordell–Weil 定理）。
+秩现在有真定义：`MWRank := (Module.rank ℚ (ℚ ⊗[ℤ] MW389)).toNat`，
+但**尚未**与锚点层的 `Rank _ _` 搭桥，两个"rank"在文档里不要混用。
+
+下一块（本条主线最硬）：`E[2](ℚ)=0` + 有限生成 ⟹ `#(E(ℚ)/2E(ℚ)) = 2^rank`，
+需要有限生成阿贝尔群的结构定理（Smith 标准形）。落地之后 `sel2_rank_bound` 才能退役。
