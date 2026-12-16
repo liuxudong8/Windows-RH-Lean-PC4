@@ -2003,3 +2003,46 @@ theorem card_quot_twoM' [Module.Finite ℤ M] (h2 : …) :
 
 **还要补的**：`torsionFreeRank MW389` 与 `MWRank`（`Module.rank ℚ (ℚ ⊗[ℤ] MW389)`）之间的
 等式仍未证；这是「两个 rank 口径合一」那条待办的新形态（比原来干净：不再带实例歧义）。
+
+## §37.6 口径桥落地：`torsionFreeRank MW389 = MWRank`（定理，无新公理）
+
+**结论**：上节末尾那条待办已关闭。新增 `BSD/MWRankBridge.lean`（SHA256 前缀 `3D5A91CA`），
+三条声明全部编译通过，`#print axioms` 结果：
+
+| 声明 | 公理集 |
+|---|---|
+| `torsionFreeRank_eq_toNat_rank_tensor (M) : torsionFreeRank M = (rank ℚ (ℚ ⊗[ℤ] M)).toNat` | `propext, Classical.choice, Quot.sound` |
+| `torsionFreeRank_MW389 : torsionFreeRank MW389 = MWRank` | 同上三条 |
+| `card_quot_twoM_MW389 : Nat.card (MW389 ⧸ twoM MW389) = 2 ^ MWRank` | 同上 + `BSD.MordellWeil.mw_finite` |
+
+### 数学内容（三段链，都不需要 `Module.Free ℤ M`）
+
+`Module.finrank_baseChange` 走不通——它所在的 `section TensorProduct`
+（`Mathlib/LinearAlgebra/Dimension/Constructions.lean`）假设 `[Module.Free S M']`，
+而 `MW389` 只有 `MW389 ⧸ torsion` 自由。改走局部化路线：
+
+1. `finrank ℤ (M ⧸ torsion ℤ M) = finrank ℤ M`
+   （`finrank_quotient_eq_of_le_torsion`，`M' := torsion ℤ M`，`le_rfl`）；
+2. `finrank ℤ M = finrank ℤ (ℚ ⊗[ℤ] M)`
+   （`IsLocalizedModule.finrank_eq`，p := `ℤ⁰`，f := `TensorProduct.mk ℤ ℚ M 1`，`le_rfl`；
+   局部化实例显式取 `IsLocalization.tensorProduct_isLocalizedModule`
+   ——**typeclass 自动搜索在这一步会失败，必须显式传 `S/R/A/M`**）；
+3. `finrank ℤ (ℚ ⊗[ℤ] M) = finrank ℚ (ℚ ⊗[ℤ] M)`（`IsFractionRing.finrank_right_eq ℤ ℚ _`）；
+4. 末步 `finrank ℚ X = (rank ℚ X).toNat` 需在 `rw` 之后补一句 `exact rfl`（否则留 unsolved goal）。
+
+### 实例口径（这次的第二个坑）
+
+`torsionFreeRank` 的定义里 `finrank` 的 `Module` 实例钉死 `Quotient.module`，
+而 section 外 `M ⧸ torsion` 默认解析成 `AddCommGroup.toIntModule`，二者不可 defeq。
+故 `torsionFreeRank_eq_toNat_rank_tensor` 仍放在 `attribute [-instance] AddCommGroup.toIntModule`
+的 section 内；`torsionFreeRank_MW389` / `card_quot_twoM_MW389` 放在 section 外，
+直接用 `card_quot_twoM'`（默认实例侧）。
+
+### 账务
+
+- `lake build BSD` 全绿，**8859 jobs**（较上版多 1，即新模块）。
+- PC3 `AXIOMS.md`：**1169 文件 / 617 条**，manifest `3f762af2fa317f38`
+  （上版 1168 文件 / 617 条 / `0ee728137427c2c0`）。
+  **条数不变、文件 +1**：本步没有新增假设，只是把「两个 rank 口径」从待办变成定理。
+- 剩余外部输入：`mw_finite : Module.Finite ℤ MW389`（Mordell–Weil，Silverman VIII.6）；
+  Kummer 单射 `E(ℚ)/2E(ℚ) ↪ Sel₂`（`SelmerLayer.sel2_rank_bound` 退役前提）。
