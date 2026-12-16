@@ -1,0 +1,132 @@
+/-
+Copyright (c) 2026. All rights reserved.
+
+# 两下降的群论核：`M[2] = 0` + 有限生成 ⟹ `#(M/2M) = 2^rank`
+
+目标：把「`#(E(ℚ)/2E(ℚ)) = 2^rank`」从 `SelmerLayer.sel2_rank_bound` 那条大 axiom
+里拆出来，变成纯群论。
+
+## 已完成（本文件，无 axiom、无 `sorry`）
+
+* `twoM : Submodule ℤ M`：`2M = range (id + id)`，`x ∈ twoM ↔ ∃ y, y + y = x`；
+* `mem_twoM_of_nsmul_eq_zero`：`M[2] = 0` 且 `n • x = 0`、`n ≠ 0` ⟹ `x ∈ 2M`。
+  **不需要**挠部分有限：对 `n` 强归纳，`n = 2m` 时 `m • x` 是 2-挠故为 0，归约到 `m`；
+  `n` 奇时 `x = -(k • x) + -(k • x)`，直接落在 `2M` 里；
+* `mem_twoM_of_isOfFinAddOrder`：上一条的 `ℕ` 版接口。
+
+## 未完成（两条待办，见文件末 TODO）
+
+1. `torsion_le_twoM`：`Submodule.torsion ℤ M ≤ 2M`。数学上一行（2 在奇阶有限群上可逆），
+   卡在 `ℤ` 标量实例上，不是卡在数学上；
+2. `card_quot_twoM`：主定理，需要 PID 结构定理（`M ≅ ℤ^r ⊕ T`）。
+
+## 踩坑记录（重要，别人复算必踩）
+
+`ℤ` 标量在本环境里有两个不同的 `SMul` 实例：
+`ZSMul.toSMul`（来自 `AddCommGroup`）与 `Module.toDistribSMul.toSMul`（来自 `Module ℤ M`），
+两者**不是 definitional 相等**的。后果：
+
+* 在目标里新写一个字面的 `(a : ℤ) • x` 会挑到 `ZSMul` 实例；
+* 而 `Nat.cast_smul_eq_nsmul` / `Int.cast_smul_eq_zsmul` / `neg_smul` 这些引理里的 `•`
+  用的是 `Module` 侧实例，于是 `rw` 会报
+  “synthesized type class instance is not definitionally equal …”；
+* 只在**假设上**做 `rw` 有时能过（实例由该假设固定），在**目标里**几乎必挂。
+  所以本文件的定义一律用加法写（`y + y = x`），只在 `ℕ` 标量层面做归纳。
+-/
+
+import Mathlib.Algebra.Module.Torsion.Basic
+import Mathlib.LinearAlgebra.FreeModule.PID
+import Mathlib.LinearAlgebra.FiniteDimensional.Lemmas
+import Mathlib.Data.ZMod.Basic
+
+namespace BSD.TwoTorsionQuotient
+
+open Submodule
+
+variable {M : Type*} [AddCommGroup M] [Module ℤ M]
+
+/-! ## 一、`2M` 与「挠 ⊆ 2M」 -/
+
+/-- `2M`：写成 `range (id + id)`，即 `y ↦ y + y` 的像。 -/
+def twoM (M : Type*) [AddCommGroup M] [Module ℤ M] : Submodule ℤ M :=
+  LinearMap.range ((LinearMap.id : M →ₗ[ℤ] M) + LinearMap.id)
+
+@[simp]
+lemma mem_twoM {x : M} : x ∈ twoM M ↔ ∃ y : M, y + y = x := by
+  simp [twoM, LinearMap.mem_range]
+
+/-- 强归纳的算术部分：`n ≠ 0`、`n • x = 0`、`M[2] = 0` ⟹ `x ∈ 2M`。 -/
+theorem mem_twoM_of_nsmul_eq_zero (h2 : ∀ y : M, y + y = 0 → y = 0) :
+    ∀ (n : ℕ) (x : M), n ≠ 0 → n • x = 0 → x ∈ twoM M := by
+  intro n
+  induction n using Nat.strong_induction_on with
+  | _ n ih =>
+    intro x hn hnx
+    rcases Nat.even_or_odd n with ⟨k, hk⟩ | ⟨k, hk⟩
+    · -- `n = k + k`
+      have hk0 : k ≠ 0 := by rintro rfl; simp at hk; exact hn hk
+      have hsplit : k • x + k • x = 0 := by
+        rw [← add_nsmul, ← hk]
+        exact hnx
+      have hkx : k • x = 0 := h2 _ hsplit
+      exact ih k (by omega) x hk0 hkx
+    · -- `n = 2 * k + 1`
+      have hk' : n = k + k + 1 := by omega
+      refine mem_twoM.mpr ⟨-(k • x), ?_⟩
+      have hneg : -(k • x) + -(k • x) = -((k • x) + (k • x)) := by abel
+      rw [hneg]
+      have hzero : (k • x + k • x) + x = 0 := by
+        have hsplit : n • x = (k • x + k • x) + x := by
+          rw [hk', add_nsmul, add_nsmul, one_nsmul]
+        rw [← hsplit]
+        exact hnx
+      exact neg_eq_of_add_eq_zero_right hzero
+
+/-- `ℕ` 版接口：有限阶元素（`AddGroup` 意义下）落在 `2M` 里。 -/
+theorem mem_twoM_of_isOfFinAddOrder (h2 : ∀ y : M, y + y = 0 → y = 0)
+    {x : M} (hx : IsOfFinAddOrder x) : x ∈ twoM M := by
+  obtain ⟨n, hn0, hn⟩ := hx.exists_nsmul_eq_zero
+  exact mem_twoM_of_nsmul_eq_zero h2 n x (ne_of_gt hn0) hn
+
+/-- **挠 ⊆ 2M**：`M[2] = 0` 时挠子模落在 `2M` 里。
+
+桥接链条（这一条踩了一串实例坑才走通，别人复算必踩）：
+`Submodule.mem_torsion_iff` 给出 `a • x = 0`（`a : ℤ⁰`，`Submonoid.smul` 实例，
+其底层 `SMul ℤ M` 是 `Module` 侧的 `DistribMulAction.toDistribSMul`）；
+`Submonoid.smul_def` 必须用 `@` 显式传实例才 `rw` 得动（否则 `rw` 会去合成 `ZSMul`
+那一支，两边实例不 definitional 相等，直接报 “synthesized type class instance …”）；
+再用 `Int.cast_smul_eq_zsmul` 从 `Module` 侧换到 `ZSMul` 侧（注意它给的形状是
+`↑↑a`，要先用 `Int.cast_id` 压成 `↑a`）；
+最后 `natAbs_nsmul_eq_zero.mpr` 落到 `ℕ` 标量。 -/
+theorem torsion_le_twoM (h2 : ∀ y : M, y + y = 0 → y = 0) :
+    Submodule.torsion ℤ M ≤ twoM M := by
+  intro x hx
+  obtain ⟨a, ha⟩ := (Submodule.mem_torsion_iff (R := ℤ) (M := M) x).mp hx
+  have ha0 : (a : ℤ) ≠ 0 := fun h => (mem_nonZeroDivisors_iff_ne_zero.mp a.2) h
+  have haD := ha
+  rw [@Submonoid.smul_def ℤ M _ DistribMulAction.toDistribSMul.toSMul (nonZeroDivisors ℤ) a x]
+    at haD
+  have hb := Int.cast_smul_eq_zsmul ℤ ((a : ℤ)) x
+  rw [Int.cast_id] at hb
+  have haZ := hb ▸ haD
+  have hnat : (a : ℤ).natAbs • x = 0 := natAbs_nsmul_eq_zero.mpr haZ
+  have hn0 : (a : ℤ).natAbs ≠ 0 := fun h => ha0 (Int.natAbs_eq_zero.mp h)
+  exact mem_twoM_of_nsmul_eq_zero h2 _ x hn0 hnat
+
+/-! ## 二、TODO：主定理
+
+**待办（`card_quot_twoM`）**：`Nat.card (M ⧸ twoM M) = 2 ^ r`。
+
+需要 PID 上 f.g. 模的结构定理（`M ≅ ℤ^r ⊕ T`）。Mathlib 侧现状：
+`Module.free_of_finite_type_torsion_free'` 只给 `M ⧸ torsion` 自由，
+`Module.natCard_eq_pow_finrank` 只给域上向量空间的基数，
+`AddSubgroup.index_eq_natAbs_det` 只给自由模的有限指数子群。
+**没有**现成的「`#(M ⧸ n • ⊤) = n ^ finrank`」。路线（按代价排序）：
+
+1. 分裂正合列 `0 → T → M → Q → 0`（`Q` 自由 ⟹ 分裂），得 `M ≅ T ⊕ Q`，
+   `M/2M ≅ T/2T ⊕ Q/2Q`，再用 `T ⊆ 2M`（待办 1）得 `T/2T = 0`，剩 `Q/2Q ≅ (ZMod 2)^r`；
+2. 直接对 `Q ⧸ twoM Q` 造 `ℤ`-线性满射到 `Fin r → ZMod 2`，核为 `2Q`，
+   走 `QuotientAddGroup.quotientKerEquivRange` + `Nat.card_fun` / `Nat.card_zmod`。
+-/
+
+end BSD.TwoTorsionQuotient
