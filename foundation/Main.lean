@@ -18,6 +18,7 @@ import BSD.RankLedgerBridge
 import BSD.RankLower
 import BSD.Sel2Audit389
 import BSD.DescentAssembly
+import BSD.HeightDescent
 
 /-!
 # 弱 BSD 秩 1 的 Lean 形式化骨架（BSD）
@@ -323,4 +324,5 @@ theorem weak_BSD_37a1 :
   rw [algebraic_rank_K_eq_one, analytic_rank_K_eq_one]
 
 end BSD
+
 

@@ -2354,3 +2354,49 @@ mw_finite  ≡  hquot  (弱 MW：E/2E 有限)
   这条 axiom 还在，变的是它**能被什么替**——原来是一句"有限生成"，现在是三条可分别攻的命题。
 - `mw_finite_of_height_auto` 的闭包只有三条标准公理，意味着**剩下的活全在 `hfin` / `hdesc` /
   弱 MW 上，装配部分不再有风险**。
+
+---
+
+## §37.12 `hdesc` 的 Lean 实体：装配做完，缺口定位到 bidegree (2,2)
+
+**文件**：`BSD/HeightDescent.lean`（新，3070 jobs 独立可建；`Main.lean` 已 import）。
+`lake build BSD` = **8864 jobs** 全绿。
+
+### 证了什么（kernel 内，闭包只有 `propext, Classical.choice, Quot.sound`）
+
+`HeightEst h` 打包三条实值性质：非负、`C ≥ 0`、双边准三角 `|h(P+Q) − hP − hQ| ≤ C`、
+准倍增 `4h(Q) − C ≤ h(Q+Q)`、`h(−P) = h(P)`。在此之上：
+
+| 定理 | 内容 |
+|---|---|
+| `tri_upper` | `h(P+Q) ≤ hP + hQ + C` |
+| `four_mul_height_le` | `P = s+Q+Q`、`h s ≤ Cs` ⟹ `4h(Q) ≤ h(P) + Cs + 2C` |
+| `hdesc_real` | `h(P) > Cs + 2C + 4` ⟹ `h(Q) < h(P) − 1` |
+| `hdesc_nat` | 换成 `HN := Nat.floor ∘ h`：`Bn < HN P` ⟹ `HN Q < HN P`（取整余量 1 由上面的 3 付） |
+| `hfin_nat` | 实值水平集有限 ⟹ `HN` 水平集有限 |
+| `mw_finite_of_height_estimates` | 代表系 + `HeightEst` + 实值 Northcott ⟹ `Module.Finite ℤ MW389` |
+
+算术要点：由 `P = s + Q + Q` 与准三角取 `(P, −s)` 得 `h(Q+Q) ≤ h(P) + h(s) + C`，
+再叠准倍增 `4h(Q) ≤ h(Q+Q) + C` ⟹ 系数 1/4 < 1，下降成立。
+
+### 缺口定位（本轮真正的结论）
+
+`HeightEst` 的三条**都没有 Lean 实体**，而且不是"差一点"：
+
+- `dup`（`4h(Q) ≤ h(Q+Q) + C`）等价于倍增公式的次数 4 估计；
+- `tri`（`h(P+Q) ≤ hP + hQ + C`）**不可能**由现有 bidegree (1,1) 机器推出。
+  理由：`Bidegree11.lean` 只给 `h([ab : a+b : 1]) ≤ C + h₁(a) + h₁(b)` 与其反向
+  `h₁(a) ≤ C + h([ab : a+b : 1])`；套到 `addSubMap ∘ sym2x` 上，得到的是
+  `h₁(x₊) ≤ C + h₁(x₊) + h₁(x₋) + C` 这种同义反复，**永远压不出**
+  `h₁(x₊) ≤ h₁(x_P) + h₁(x_Q) + C`。真正的平行四边形律要用 bidegree (2,2)：
+  `x(P±Q)` 是 `x_P, x_Q` 的 (2,2) 有理映射。（`PointHeight.lean` 的头部注释把它记作
+  "Stoll 第 3 条"，实际只拿到了 `(1,1)` 组合与 `d²` 约掉。）
+
+所以下一步的目标是明确的单条：**`x(±Q)` 的 (2,2) 双次高度界**，落地后 `tri` 与 `dup` 都能从它
+（外加 `h(2Q) = 4h(Q) + O(1)` 的特殊化）得到，`mw_finite` 就只剩弱 MW + Northcott。
+
+### 账务
+
+- `AXIOMS` 条数**不变**（1173 文件 / 615 条，手写假设 349）：本轮没有新增或删除 axiom。
+- 收益不在条数，在于 `hdesc` 从"一句话假设"变成"三条可攻关的实值不等式"，并且
+  ℕ-取整、Northcott 换算、强归纳装配三段全部**已证**，剩余风险单点化。
