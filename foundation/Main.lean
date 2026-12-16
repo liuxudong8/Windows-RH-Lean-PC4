@@ -15,6 +15,7 @@ import BSD.MordellWeil
 import BSD.TwoTorsionQuotient
 import BSD.MWRankBridge
 import BSD.RankLedgerBridge
+import BSD.RankLower
 
 /-!
 # 弱 BSD 秩 1 的 Lean 形式化骨架（BSD）

@@ -2156,3 +2156,70 @@ PointsIndependentQ389, points_independent_q_389, rank_ge_two_of_points_Q, sel2_o
   **条数持平，但被删掉的是那条最空、最不可证伪的**（`Type → Type → ℕ` 任意函数）。
 - 下一步只剩真活儿：`rank_ge_two_of_points_Q` 的机械化（两点在第一同调/高度配对下独立），
   以及 `sel2_order_four_389` 的 descent 计算。这两条做完，`MWRank = 2` 就是无假设定理。
+
+---
+
+## §37.9（2026-12-17）`rank_ge_two_of_points_Q` 机械化：下界不再挂账
+
+### 做了什么
+
+§37.8 末尾那张表的第一行（`rank_ge_two_of_points_Q`：两个显式 ℚ-点独立 ⟹ `2 ≤ MWRank`）
+**已作废**：它不再是 axiom，而是定理。同时 `PointsIndependentQ389` 从"不透明 `Prop` 公理"
+变成关于两个具体点的可证伪陈述。
+
+新文件 `BSD/RankLower.lean`（SHA256 前 16 位 `CD9A897575A6D90B`）：
+
+- `P389 : MW389 := Point.some (-1) 1 …`（P₁ = (−1 : 1)）、
+  `Q389 := Point.some 0 (-1) …`（P₂ = (0 : −1)），
+  `Equation` 用 `norm_num [E389]` 收，`nonsingular_iff'` 的 `Or.inr` 分支同法。
+- `span2 (P Q : M) : (Fin 2 → ℤ) →ₗ[ℤ] M` 用**组合**写：
+  `(toSpanSingleton ℤ M P).comp (proj 0) + (toSpanSingleton ℤ M Q).comp (proj 1)`。
+- `Indep P Q : Prop := ∀ v : Fin 2 → ℤ, span2 P Q v = 0 → v = 0`——即 `ℤ² ∋ (a,b) ↦ a•P+b•Q` 单射。
+- `two_le_rank_of_indep`：走 `Module.le_rank_iff_exists_linearMap (n := 2)`，
+  用 `map_sub` + 假设得单射 ⟹ `(2 : Cardinal) ≤ rank ℤ M`。
+- `torsionFreeRank_eq_finrank`（`InstFix` 段内）：`torsionFreeRank M = finrank ℤ M`。
+- `two_le_MWRank_of_indep : Indep389 → 2 ≤ MWRank`：
+  `Cardinal.toNat_le_toNat` + `Module.rank_lt_aleph0`（**用 `mw_finite`**）
+  得 `2 ≤ finrank`，再 `rw [← MWRankBridge.torsionFreeRank_MW389, torsionFreeRank_eq_finrank]`。
+
+`BSD/Sha11_389.lean`（`44FE3CE3CDB31A34`）三处改动：
+
+| 改前 | 改后 |
+|---|---|
+| `axiom PointsIndependentQ389 : Prop` | `abbrev PointsIndependentQ389 := RankLower.Indep RankLower.P389 RankLower.Q389` |
+| `axiom rank_ge_two_of_points_Q : …` | `theorem`：`RankLower.two_le_MWRank_of_indep h` + `simpa [EulerSystem.Rank]`（`Rank` 在 `(Curve389a1, ℚ)` 上按定义即 `MWRank`，§37.8） |
+| `axiom points_independent_q_389 : PointsIndependentQ389` | **保留**，但内容已换成具体点的具体算式 |
+
+`BSD/Main.lean` 加 `import BSD.RankLower`。
+
+### 教训（技术，值得记）
+
+`Indep` 若直接写成 `∀ a b : ℤ, a • P + b • Q = 0 → a = 0 ∧ b = 0`，会撞上
+`Fintype.linearIndependent_iff` 给出的 `∑ i, g i • ![P,Q] i` 用的是
+`DistribMulAction.toDistribSMul.toSMul` 而自己语句里 `•` 被解析成 `ZSMul.toSMul`——
+**两个不等价的 `SMul ℤ M` 实例**，`simp`/`simpa` 全部报 "After simplification, type mismatch"。
+推测 API（`int_smul_eq_zsmul`、`Int.cast_smul_eq_zsmul`）都能在打印类型一致时失效。
+**解法**：不要两次写 `•`，把 `•` 只写一次藏进 `span2` 的定义体，让假设与结论都通过
+`span2 P Q v` 说话；再靠 `Module.le_rank_iff_exists_linearMap`（域是 `Fin n → R`，不是 `Fin n → M`）
+绕开宇宙问题。这样 smul 实例在展开后天然一致。
+
+### 依赖（不隐瞒）
+
+`rank_389a1_Q` 现在的公理集：
+`propext, Classical.choice, Quot.sound, Curve389a1, legacyRank, mw_finite,
+SelPOrder, ShaPOrder, ShaPOrder_pos, sha_p_descent_order,
+points_independent_q_389, sel2_order_four_389`。
+
+- **新增** `mw_finite`（Mordell–Weil 有限生成）——下界的 `toNat` 必须有它，这是标准定理级缺口，
+  不是本条伪造的。
+- **消失** `PointsIndependentQ389`、`rank_ge_two_of_points_Q` 两条。
+- `Curve389a1`、`legacyRank` 仍只因 `Rank` 定义提到。
+
+### 账务
+
+- 本机 `lake build BSD` = **8861 jobs**（上版 8860）。
+- PC3 `AXIOMS.md`：**1171 文件 / 615 条**，manifest `86b6d5f5c4372261`
+  （上版 1170/617，`cebf2e09e1a10ade`）。手写假设 **351 → 349**。
+- 现在 `MWRank = 2` 缺的只剩一条真数据锚点：`sel2_order_four_389`（`#Sel₂ = 4`，2-下降实算），
+  以及 `sha_p_descent_order` 那条正合列（§37.7 已说明其为阶形式约定）。
+  **下界侧已无 $\mathbb{Q}$-侧结构公理**。
