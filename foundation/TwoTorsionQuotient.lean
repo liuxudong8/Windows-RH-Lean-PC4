@@ -36,7 +36,10 @@ Copyright (c) 2026. All rights reserved.
 
 import Mathlib.Algebra.Module.Torsion.Basic
 import Mathlib.LinearAlgebra.FreeModule.PID
+import Mathlib.LinearAlgebra.FreeModule.Finite.Basic
 import Mathlib.LinearAlgebra.FiniteDimensional.Lemmas
+import Mathlib.LinearAlgebra.Matrix.Nonsingular
+import Mathlib.LinearAlgebra.Dimension.StrongRankCondition
 import Mathlib.Data.ZMod.Basic
 
 namespace BSD.TwoTorsionQuotient
@@ -113,20 +116,158 @@ theorem torsion_le_twoM (h2 : ∀ y : M, y + y = 0 → y = 0) :
   have hn0 : (a : ℤ).natAbs ≠ 0 := fun h => ha0 (Int.natAbs_eq_zero.mp h)
   exact mem_twoM_of_nsmul_eq_zero h2 _ x hn0 hnat
 
-/-! ## 二、TODO：主定理
 
-**待办（`card_quot_twoM`）**：`Nat.card (M ⧸ twoM M) = 2 ^ r`。
+/-! ## 二、自由情形：坐标模 2 映射
 
-需要 PID 上 f.g. 模的结构定理（`M ≅ ℤ^r ⊕ T`）。Mathlib 侧现状：
-`Module.free_of_finite_type_torsion_free'` 只给 `M ⧸ torsion` 自由，
-`Module.natCard_eq_pow_finrank` 只给域上向量空间的基数，
-`AddSubgroup.index_eq_natAbs_det` 只给自由模的有限指数子群。
-**没有**现成的「`#(M ⧸ n • ⊤) = n ^ finrank`」。路线（按代价排序）：
+对自由模 `Q` 与基 `b : Basis ι ℤ Q`，坐标模 2 得满射 `Q → (ι → ZMod 2)`，核恰是 `2Q`，
+于是 `Q ⧸ 2Q ≃ (ι → ZMod 2)`，基数为 `2 ^ #ι`。 -/
 
-1. 分裂正合列 `0 → T → M → Q → 0`（`Q` 自由 ⟹ 分裂），得 `M ≅ T ⊕ Q`，
-   `M/2M ≅ T/2T ⊕ Q/2Q`，再用 `T ⊆ 2M`（待办 1）得 `T/2T = 0`，剩 `Q/2Q ≅ (ZMod 2)^r`；
-2. 直接对 `Q ⧸ twoM Q` 造 `ℤ`-线性满射到 `Fin r → ZMod 2`，核为 `2Q`，
-   走 `QuotientAddGroup.quotientKerEquivRange` + `Nat.card_fun` / `Nat.card_zmod`。
--/
+section ModTwo
+
+variable {Q : Type*} [AddCommGroup Q] [Module ℤ Q]
+
+/-- 相对于基 `b` 的「坐标模 2」映射：`x ↦ (i ↦ bᵢ(x) mod 2)`。 -/
+noncomputable def modTwo {ι : Type*} (b : Module.Basis ι ℤ Q) : Q →ₗ[ℤ] (ι → ZMod 2) :=
+  LinearMap.pi fun i => (Int.castRingHom (ZMod 2)).toAddMonoidHom.toIntLinearMap.comp (b.coord i)
+
+@[simp]
+lemma modTwo_apply {ι : Type*} (b : Module.Basis ι ℤ Q) (x : Q) (i : ι) :
+    modTwo b x i = ((b.coord i) x : ZMod 2) := by
+  simp [modTwo]
+
+/-- `ZMod 2` 里 `a + a = 0`。 -/
+lemma add_self_zmod2 (a : ZMod 2) : a + a = 0 := by
+  rw [← two_mul, show (2 : ZMod 2) = 0 from by decide, zero_mul]
+
+/-- 核：坐标全为偶 ⟺ 落在 `2Q` 里。 -/
+lemma mem_ker_modTwo {ι : Type*} [Fintype ι] (b : Module.Basis ι ℤ Q) {x : Q} :
+    x ∈ (modTwo b).ker ↔ x ∈ twoM Q := by
+  classical
+  constructor
+  · intro hx
+    have hd : ∀ i, (2 : ℤ) ∣ b.equivFun x i := by
+      intro i
+      have h1 : modTwo b x i = 0 := by
+        have h := LinearMap.mem_ker.mp hx
+        rw [h]; rfl
+      rw [modTwo_apply, Module.Basis.coord_apply] at h1
+      exact (ZMod.intCast_zmod_eq_zero_iff_dvd _ 2).mp h1
+    choose d hd using hd
+    refine mem_twoM.mpr ⟨b.equivFun.symm d, ?_⟩
+    have hy : b.equivFun (b.equivFun.symm d) = d := LinearEquiv.apply_symm_apply _ _
+    calc b.equivFun.symm d + b.equivFun.symm d
+        = b.equivFun.symm (b.equivFun (b.equivFun.symm d) + b.equivFun (b.equivFun.symm d)) := by
+          rw [map_add, LinearEquiv.symm_apply_apply]
+      _ = b.equivFun.symm (d + d) := by rw [hy]
+      _ = x := by
+          rw [← LinearEquiv.symm_apply_apply b.equivFun x]
+          congr 1
+          funext i
+          have hx' := hd i
+          show d i + d i = b.equivFun x i
+          omega
+  · intro hx
+    obtain ⟨y, hy⟩ := mem_twoM.mp hx
+    subst hy
+    rw [LinearMap.mem_ker]
+    change modTwo b (y + y) = 0
+    funext i
+    rw [modTwo_apply, map_add]
+    rw [show (((b.coord i) y + (b.coord i) y : ℤ) : ZMod 2)
+        = ((b.coord i) y : ZMod 2) + ((b.coord i) y : ZMod 2) from by push_cast; ring]
+    exact add_self_zmod2 _
+
+/-- 满射：`ZMod 2` 的每个元素都是某个整数的像。 -/
+lemma surjective_modTwo {ι : Type*} [Fintype ι] (b : Module.Basis ι ℤ Q) :
+    Function.Surjective (modTwo b) := by
+  classical
+  intro f
+  choose c hc using fun i => ZMod.intCast_surjective (n := 2) (f i)
+  refine ⟨b.equivFun.symm c, ?_⟩
+  have hy : b.equivFun (b.equivFun.symm c) = c := LinearEquiv.apply_symm_apply _ _
+  have hrep : ∀ i, (b.repr (b.equivFun.symm c)) i = c i := by
+    intro i
+    exact (congrFun (Module.Basis.equivFun_apply b (b.equivFun.symm c)) i).symm.trans
+      (congrFun hy i)
+  funext i
+  rw [modTwo_apply, Module.Basis.coord_apply, hrep i]
+  exact hc i
+
+/-- 自由情形的主计数：`#(Q/2Q) = 2 ^ #ι`。 -/
+theorem card_quot_twoM_basis {ι : Type*} [Fintype ι] (b : Module.Basis ι ℤ Q) :
+    Nat.card (Q ⧸ twoM Q) = 2 ^ Fintype.card ι := by
+  have hker : (modTwo b).ker = twoM Q := by
+    ext x
+    exact mem_ker_modTwo b
+  have e :=
+    (Submodule.quotEquivOfEq _ _ hker.symm).trans
+      (LinearMap.quotKerEquivOfSurjective _ (surjective_modTwo b))
+  rw [Nat.card_congr e.toEquiv, Nat.card_fun, Nat.card_zmod, Nat.card_eq_fintype_card]
+
+/-- 自由有限生成情形：`#(Q/2Q) = 2 ^ finrank`。 -/
+theorem card_quot_twoM_of_free [Module.Finite ℤ Q] [Module.Free ℤ Q] :
+    Nat.card (Q ⧸ twoM Q) = 2 ^ Module.finrank ℤ Q := by
+  rw [card_quot_twoM_basis (Module.Free.chooseBasis ℤ Q),
+    Module.finrank_eq_card_basis (Module.Free.chooseBasis ℤ Q)]
+
+end ModTwo
+
+/-! ## 三、主定理
+
+一般 `M`：先商掉挠部分（`torsion ≤ 2M`，故 `2M` 在商里原样穿过），商模自由有限生成，
+自由情形计数。`rank` 取 `Module.finrank ℤ (M ⧸ torsion ℤ M)`。
+
+「商模 `M ⧸ torsion` 有限生成 + 自由」是 PID 结构定理那一侧的事，此处作为显式假设
+（`[Module.Finite]` 与 `[Module.Free]`），群论部分本身不依赖它。
+
+## 卡点记录：`ℤ` 商模的两个 `Module` 实例
+
+`M ⧸ T` 上 `Quotient.module T`（semiring 取 `Int.instRing.toSemiring`）与默认
+`AddCommGroup.toIntModule`（取 `Int.instSemiring`）**不是 definitional 相等**，
+因此 `T.mkQ : M →ₗ[ℤ] M ⧸ T` 与「默认实例下的 `twoM (M ⧸ T)`」会撞车。
+本段的绕法：**商商同构只在 `AddSubgroup` 层面做**（不涉及 `Module` 实例）。 -/
+
+theorem card_quot_twoM [Module.Finite ℤ M]
+    [Module.Finite ℤ (M ⧸ Submodule.torsion ℤ M)]
+    [Module.Free ℤ (M ⧸ Submodule.torsion ℤ M)]
+    (h2 : ∀ y : M, y + y = 0 → y = 0) :
+    Nat.card (M ⧸ twoM M) = 2 ^ Module.finrank ℤ (M ⧸ Submodule.torsion ℤ M) := by
+  classical
+  set T := Submodule.torsion ℤ M
+  have hTM : T ≤ twoM M := torsion_le_twoM h2
+  have hTM' : T.toAddSubgroup ≤ (twoM M).toAddSubgroup := hTM
+  -- `2M` 穿过商映射（`AddSubgroup` 层面，无 `Module` 实例问题）
+  have hmap : AddSubgroup.map (QuotientAddGroup.mk' T.toAddSubgroup) (twoM M).toAddSubgroup
+      = (twoM (M ⧸ T)).toAddSubgroup := by
+    ext x
+    constructor
+    · rintro ⟨z, hz, rfl⟩
+      obtain ⟨y, hy⟩ := mem_twoM.mp hz
+      change (QuotientAddGroup.mk' T.toAddSubgroup) z ∈ (twoM (M ⧸ T)).toAddSubgroup
+      rw [show (QuotientAddGroup.mk' T.toAddSubgroup) z
+          = (QuotientAddGroup.mk' T.toAddSubgroup) (y + y) from by rw [hy]]
+      rw [show (QuotientAddGroup.mk' T.toAddSubgroup) (y + y)
+          = (QuotientAddGroup.mk' T.toAddSubgroup) y
+            + (QuotientAddGroup.mk' T.toAddSubgroup) y from by rw [map_add]]
+      exact mem_twoM.mpr ⟨_, rfl⟩
+    · intro hx
+      obtain ⟨y, hy⟩ := mem_twoM.mp hx
+      obtain ⟨z, hz⟩ := Submodule.Quotient.mk_surjective T y
+      refine AddSubgroup.mem_map.mpr ⟨z + z, mem_twoM.mpr ⟨z, rfl⟩, ?_⟩
+      rw [← hy, ← hz, map_add]
+      rfl
+  calc Nat.card (M ⧸ twoM M)
+      = Nat.card (M ⧸ (twoM M).toAddSubgroup) := rfl
+    _ = Nat.card ((M ⧸ T) ⧸ AddSubgroup.map (QuotientAddGroup.mk' T.toAddSubgroup)
+          (twoM M).toAddSubgroup) :=
+        (Nat.card_congr (QuotientAddGroup.quotientQuotientEquivQuotient
+          T.toAddSubgroup (twoM M).toAddSubgroup hTM').toEquiv).symm
+    _ = Nat.card ((M ⧸ T) ⧸ (twoM (M ⧸ T)).toAddSubgroup) := by
+        rw [hmap]
+        rfl
+    _ = Nat.card ((M ⧸ T) ⧸ twoM (M ⧸ T)) := rfl
+    _ = 2 ^ Module.finrank ℤ (M ⧸ T) := card_quot_twoM_of_free
 
 end BSD.TwoTorsionQuotient
+
+
