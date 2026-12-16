@@ -2298,3 +2298,59 @@ PARI 返回的四次型必须真的是**这条曲线**的 2-cover。两条型
   复算 `python certs/audit_sel2_389.py`（kill 任何一条 assert 即证书作废）。
 - 结论：`MWRank = 2` 现在挂的是三条：`mw_finite`、`points_independent_q_389`、`sel2_order_four_389`
   ——都是"关于具体曲线的一条具体数字/结构"，没有一条是 `Type → Type → ℕ` 那种空壳。
+
+---
+
+## §37.11 `mw_finite` 的下降装配：一条 axiom 拆成三条可攻的假设
+
+**文件**：`BSD/DescentAssembly.lean`（新，3069 jobs 独立可建；`BSD/Main.lean:20` 已 import）。
+
+### 证了什么（kernel 内，无额外假设）
+
+| 定理 | 内容 | `#print axioms` |
+|---|---|---|
+| `module_finite_of_descent` | `S` 有限代表系 + `H : M → ℕ` 的 Northcott + `B < H P` 时能取到 `H Q < H P` 的 `P = s + Q + Q` ⟹ `Module.Finite ℤ M` | `propext, Classical.choice, Quot.sound` |
+| `exists_finset_surj_of_finite_quot` | `Finite (M ⧸ p)` ⟹ 存在有限 `S` 使 `Submodule.mkQ p` 在 `S` 上满射（`Quotient.out` + `Submodule.Quotient.mk_eq_zero`） | 同上 |
+| `exists_representatives_MW389_of_finite` | `Finite (MW389 ⧸ twoM MW389)` ⟹ `∃ S, ∀ P, ∃ s∈S, ∃ Q, P = s + Q + Q` | 同上 |
+| `mw_finite_of_height` / `mw_finite_of_height_auto` | 上两条合成 `Module.Finite ℤ MW389` | 同上 |
+
+`module_finite_of_descent` 是纯代数：对 `H P` 强归纳，`S` 给底，下降步用归纳假设取
+`P - s - Q - Q` 的生成元集，`Submodule.fg_span` 收尾。整条不碰数论。
+
+### 踩到的坑（重要，账须这么记）
+
+`RankLedgerBridge.card_twoM_eq_four` 的公理闭包**含 `mw_finite`**（实测）：
+
+```
+card_twoM_eq_four ⊢ propext, Classical.choice, Quot.sound, Curve389a1, legacyRank,
+                     mw_finite, SelPOrder, ShaPOrder, ShaPOrder_pos, sha_p_descent_order,
+                     points_independent_q_389, sel2_order_four_389
+```
+
+所以拿 `#(E/2E) = 4` 去喂 `mw_finite` 是**循环**。已删掉该口径，`DescentAssembly`
+改为吃 `hquot : Finite (MW389 ⧸ twoM MW389)`——弱 Mordell–Weil，比 `mw_finite` **弱**，
+来源应是 2-下降（`Sel₂` 有限 + Kummer 单射），不是我们自己那条下游推论。
+
+### `mw_finite` 现在等于什么（口径）
+
+```
+mw_finite  ≡  hquot  (弱 MW：E/2E 有限)
+            + hfin   (Northcott：∀ B, {P | H P ≤ B}.Finite)
+            + hdesc  (高度沿 2-下降严格变小)
+```
+
+三条都是标准 Mordell–Weil 证明里的真命题，没有一条是空壳。`hdesc` 的 Lean 实体是
+下一步：`P = s + Q + Q` ⟹ `Q = (P−s)/2`，用 Mathlib 的
+`abs_logHeight_addSubMap_sub_two_mul_logHeight_le`（Stoll，`Height/EllipticCurve.lean`）
+给出 `4 h(Q) ≤ h(P) + C`，于是 `h(Q) < h(P)` 对 `h(P) > C` 成立；`BSD/PointHeight.lean`
+里已有 `logHeight_addSubMap_sym2x_le` 可接。`hfin` 卡在 Mathlib 的
+`Projectivization` 上没有 `Northcott` 实例（上游 TODO），需要自己在仿射 `Point` 上搭 `ℕ`-值
+高度（`logHeight` 取整/移位），这是本项目唯一必须自建的"数论级"零件。
+
+### 账务
+
+- 本机 `lake build BSD` = **8863 jobs**，全绿。
+- `AXIOMS` 条数**不变**（1173 文件 / 615 条，manifest `d6ac74c14ed9eec6`，手写假设 349）：
+  这条 axiom 还在，变的是它**能被什么替**——原来是一句"有限生成"，现在是三条可分别攻的命题。
+- `mw_finite_of_height_auto` 的闭包只有三条标准公理，意味着**剩下的活全在 `hfin` / `hdesc` /
+  弱 MW 上，装配部分不再有风险**。
