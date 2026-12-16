@@ -1,0 +1,182 @@
+{
+  "candidates": {
+    "count": 8,
+    "list": [
+      "1",
+      "-1",
+      "2",
+      "-2",
+      "389",
+      "-389",
+      "778",
+      "-778"
+    ],
+    "rows": [
+      {
+        "d": "1",
+        "p2": null,
+        "p389": null,
+        "real": {
+          "class_ok": true,
+          "f_x": "0",
+          "g_x": "1",
+          "soluble": true,
+          "t": "1",
+          "x": "1"
+        }
+      },
+      {
+        "d": "-1",
+        "p2": null,
+        "p389": null,
+        "real": {
+          "class_ok": true,
+          "f_x": "2",
+          "g_x": "9",
+          "soluble": true,
+          "t": "1",
+          "x": "-1"
+        }
+      },
+      {
+        "d": "2",
+        "p2": null,
+        "p389": null,
+        "real": {
+          "class_ok": true,
+          "f_x": "8",
+          "g_x": "33",
+          "soluble": true,
+          "t": "1",
+          "x": "2"
+        }
+      },
+      {
+        "d": "-2",
+        "p2": null,
+        "p389": null,
+        "real": {
+          "class_ok": true,
+          "f_x": "0",
+          "g_x": "1",
+          "soluble": true,
+          "t": "1",
+          "x": "-2"
+        }
+      },
+      {
+        "d": "389",
+        "p2": null,
+        "p389": null,
+        "real": {
+          "class_ok": true,
+          "f_x": "59014412",
+          "g_x": "236057649",
+          "soluble": true,
+          "t": "1",
+          "x": "389"
+        }
+      },
+      {
+        "d": "-389",
+        "p2": null,
+        "p389": null,
+        "real": {
+          "class_ok": true,
+          "f_x": "126144531/64000000",
+          "g_x": "142144531/16000000",
+          "soluble": true,
+          "t": "1/20",
+          "x": "-389/400"
+        }
+      },
+      {
+        "d": "778",
+        "p2": null,
+        "p389": null,
+        "real": {
+          "class_ok": true,
+          "f_x": "471514680",
+          "g_x": "1886058721",
+          "soluble": true,
+          "t": "1",
+          "x": "778"
+        }
+      },
+      {
+        "d": "-778",
+        "p2": null,
+        "p389": null,
+        "real": {
+          "class_ok": true,
+          "f_x": "2520331/8000000",
+          "g_x": "4520331/2000000",
+          "soluble": true,
+          "t": "1/20",
+          "x": "-389/200"
+        }
+      }
+    ],
+    "rule": "d | 2N 的无平方因子有符号类（S = {2, 389} ∪ {-1}）"
+  },
+  "conductor": 389,
+  "cross_checks": {
+    "agree_with_anchor": true,
+    "numeric_389": "certs/NUMERIC-389.json（Omega、Reg 盒）",
+    "python_g4": "Probe389/G4_Sel2 纯 Python 独立复算（|Sel2| = 4）",
+    "sha11_389_anchor": "BSD.Sha11_389.sel2_order_four_389 : SelPOrder Curve389a1 2 = 4"
+  },
+  "curve": "389a1",
+  "discriminant": "389",
+  "findings": {
+    "consistent": true,
+    "cut_where": [
+      "p=2",
+      "p=389"
+    ],
+    "eliminated": 4,
+    "real_place_cut": 0
+  },
+  "lean_module": "BSD/DescentBound.lean（只吃 order 上界这一侧）",
+  "localred": {
+    "p2": "[0, 1, [1, 0, 0, 0], 1]",
+    "p389": "[1, 5, [1, 0, 0, 0], 1]"
+  },
+  "model": "y^2 + y = x^3 + x^2 - 2*x",
+  "model_ainvs": [
+    0,
+    1,
+    1,
+    -2,
+    0
+  ],
+  "note": "端点式记账：本文件改一个字段而不同步重算，check_sel2.py 会失败。ellrank 的 s 是 Selmer 秩（上界），不是秩本身。",
+  "open": "p = 2 与 p = 389 处逐类的二次特征 / Hilbert 符号表尚未做；本证书只钉 #Sel2 = 2^s = 4、盲候选集 = 8、实位一刀不剪。ell2cover 的原始输出已记账，但未解释成逐类局部可解性判定。",
+  "pari": {
+    "commands": [
+      "E = ellinit([0,1,1,-2,0])",
+      "ellrank(E,2)",
+      "ell2cover(E)",
+      "elllocalred(E,2)",
+      "elllocalred(E,389)"
+    ],
+    "raw": {
+      "ell2cover": "[[x^4 - 4*x^3 - 2*x^2 + 8*x + 1, [1/y^2*x^4 - 2/y^2*x^3 + 4/y^2*x^2 - 2/y^2*x + 4/y^2, 1/(2*y^3)*x^6 + 3/y^3*x^5 - 25/(2*y^3)*x^4 + 15/y^3*x^3 - 35/(2*y^3)*x^2 - 6/y^3*x + ((-y^3 + 17)/(2*y^3))]], [x^4 - 4*x^3 + 10*x^2 + 1, [-1/y^2*x^4 - 2/y^2*x^3 + 4/y^2*x^2 + 2/y^2*x - 2/y^2, 3/(2*y^3)*x^6 - 7/y^3*x^5 - 5/(2*y^3)*x^4 + 5/y^3*x^3 - 25/(2*y^3)*x^2 + 12/y^3*x + ((-y^3 + 1)/(2*y^3))]]]",
+      "ellrank2": "[2, 2, 0, [[-2, 0], [4, 8]]]",
+      "localred2": "[0, 1, [1, 0, 0, 0], 1]",
+      "localred389": "[1, 5, [1, 0, 0, 0], 1]"
+    },
+    "version": "[2, 19, 1]"
+  },
+  "root_number": "1",
+  "schema": "bsd-sel2-2descent/0.1",
+  "selmer": {
+    "doc": "PARI ellrank 的第二个分量 s 是 2-Selmer 秩；#Sel2 = 2^s。",
+    "implied_rank_bound": 2,
+    "order": 4,
+    "rank_lower": 2,
+    "selmer_rank_s": 2
+  },
+  "sha256_of_body": "851f1e82f7e12469afae2187bec345cdd4aefd9d504432b1f023d50f05c20641",
+  "torsion_order": "1"
+}

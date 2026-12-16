@@ -157,3 +157,21 @@ python certs/gen_indep389.py --emit     # 覆写 JSON
 ```
 
 需要 PARI/GP 2.19.x（`ellheightmatrix` 在这个版本上标定过）。
+
+## 5. `SEL2-389.json`：389a1 的 2-Selmer 阶（PARI 第三方复算）
+
+`check_sel2.py` 生成，回答三件事：盲候选集 8 类（`d | 2N`，`S = {2,389} ∪ {−1}`）；
+实位剪掉 **0**（逐类给见证 `x = d·t²`，判据 `4f(x)+1 ≥ 0`）；`#Sel₂ = 4`
+（`ellrank(E,2)` 第二分量 `s = 2`，PARI/GP 2.19.1）。
+
+原始输出：`ellrank(E,2) = [2, 2, 0, [[-2, 0], [4, 8]]]`、
+`elllocalred(E,2) = [0,1,[1,0,0,0],1]`（好约化）、
+`elllocalred(E,389) = [1,5,[1,0,0,0],1]`（I₁，分裂乘法约化）。
+
+```
+python certs/check_sel2.py --emit   # 重算并写 JSON
+python certs/check_sel2.py          # 只核验
+```
+
+**没做**：`p = 2, 389` 处逐类二次特征 / Hilbert 符号表。故 8 → 4 只在"阶"这一层被钉住
+（`2^s = 4`），未到"哪 4 个类"。`ell2cover` 原始输出已记账但未解释成逐类判定。
