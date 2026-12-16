@@ -2046,3 +2046,53 @@ theorem card_quot_twoM' [Module.Finite ℤ M] (h2 : …) :
   **条数不变、文件 +1**：本步没有新增假设，只是把「两个 rank 口径」从待办变成定理。
 - 剩余外部输入：`mw_finite : Module.Finite ℤ MW389`（Mordell–Weil，Silverman VIII.6）；
   Kummer 单射 `E(ℚ)/2E(ℚ) ↪ Sel₂`（`SelmerLayer.sel2_rank_bound` 退役前提）。
+
+## §37.7 `sel2_rank_bound` 从 axiom 降为定理（Kummer 那条为什么现在做不了）
+
+### 做了什么
+
+`BSD/SelmerLayer.lean`（SHA256 前缀 `2329C7C8`）：删掉 `axiom sel2_rank_bound`，
+换成定理，并新增一条远比它弱的 `ShaPOrder_pos`：
+
+```lean
+axiom ShaPOrder_pos (E : Type) (p : ℕ) : 0 < ShaPOrder E p
+
+theorem sel2_rank_bound (E : Type) : 2 ^ Rank E Rat ≤ SelPOrder E 2 := by
+  have h := sha_p_descent_order E 2
+  have hq : 0 < SelPOrder E 2 / 2 ^ Rank E Rat := by rw [← h]; exact ShaPOrder_pos E 2
+  exact le_trans (Nat.le_mul_of_pos_right (2 ^ Rank E Rat) hq) (Nat.mul_div_le _ _)
+```
+
+`#print axioms BSD.SelmerLayer.sel2_rank_bound` →
+`[propext, Rank, SelPOrder, ShaPOrder, ShaPOrder_pos, sha_p_descent_order]`（不再含自身）。
+
+### 为什么这是真的降强度，而不是换皮
+
+原 axiom 的内容：`0 → E/2E → Sel₂ → Ш[2] → 0` 正合 + Kummer 像的局部条件
+⟹ `2^rank ≤ #Sel₂`。而 `sha_p_descent_order`（`#Ш[p] = #Sel_p / p^Rank`）
+本来就是这条正合列的**阶形式**，已经内含 Kummer 单射与余核 `Ш[p]`。
+于是上界是纯算术推论，唯一还需要的外部输入是 `#Ш[p] ≥ 1`（单位类在里面）。
+**两条 axiom 记的是同一件事，现在只记一份。**
+
+口径上要讲清：这**不是**证出了 Kummer 单射。正合列仍是假设，只是重复记账消除了；
+`native 信任` 的那一份从「Kummer 像落进 Sel₂ 的全套局部条件」缩到「Ш[p] 非空」
+（本质是「Ш 是群」，理应写进对象定义而非公理）。
+
+### Kummer 单射本体为什么现在做不了
+
+- `SelPOrder E 2` 现在是作用在不透明 `E : Type` 上的裸公理函数；
+  库里没有 `H¹(G_ℚ, E[2])`、没有 `Sel₂ ⊂ H¹` 子群、没有 Kummer 映射 `δ`。
+- Mathlib 缺 profinite / 连续 Galois 上同调整层；长正合列
+  `0 → E[2] → E(ℚ̄) --2--> E(ℚ̄) → …` 需要先有 `E(ℚ̄)` 作为 `Gal(ℚ̄/ℚ)`-模，
+  即代数闭包 + 群作用 + 连续上同调。这是**地基级**工程（周/月量级），不是补文件。
+
+### 账务
+
+- `lake build BSD` 全绿，**8859 jobs**。
+- PC3 `AXIOMS.md`：1169 文件 / **617 条**，manifest `9e32e83497f9ad4e`
+  （上版 `3f762af2fa317f38`）。手写假设仍 351：删 `sel2_rank_bound`、加 `ShaPOrder_pos`，
+  **条数持平、强度下调**。
+- 真正更值钱的下一步（比 Kummer 便宜得多）：旧账本 `Rank E K`（不透明 `Curve389a1 : Type`）
+  与新地基 `MWRank`（真 `WeierstrassCurve` + `Point`）之间**没有任何桥**。
+  在 Kummer 做出来之前，`sel2_rank_bound` 里的 `Rank Curve389a1 ℚ` 和
+  §37.6 的 `MWRank` 仍是两套互不相通的数——这条不修，Kummer 证出来也接不上。
