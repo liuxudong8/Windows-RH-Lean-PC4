@@ -1962,3 +1962,44 @@ Mathlib 现状：`Module.free_of_finite_type_torsion_free'` 只给 `M ⧸ torsio
    的口径桥接，仍未做；两个「rank」现在不能混用。
 3. `SelmerLayer.sel2_rank_bound` 那条大 axiom 的退役前提是还差 **Kummer 单射**
    `E(ℚ)/2E(ℚ) ↪ Sel₂`，群论这一半现在有了。
+
+### 37.5 假设已消除（同一轮追加）：`attribute [-instance] AddCommGroup.toIntModule`
+
+§37.3 里那两个 `[Module.Finite ℤ (M ⧸ torsion)]`、`[Module.Free ℤ (M ⧸ torsion)]`
+已经不是假设了。现在 `card_quot_twoM` 的签名只剩：
+
+```
+[Module.Finite ℤ M] (h2 : ∀ y : M, y + y = 0 → y = 0)
+  ⊢ Nat.card (M ⧸ twoM M) = 2 ^ Module.finrank ℤ (M ⧸ Submodule.torsion ℤ M)
+```
+
+`#print axioms card_quot_twoM` 仍是 `[propext, Classical.choice, Quot.sound]`。
+
+**关键技巧**：在 `section IntModuleInstFix` 内写
+
+```
+attribute [-instance] AddCommGroup.toIntModule
+```
+
+把「默认 `ℤ`-模实例」在本地关掉，于是 `M ⧸ T` 的 `ℤ`-模结构统一落到 mathlib 原生的
+`Quotient.module T`（semiring 是 `Int.instRing.toSemiring`），`T.mkQ`、
+`QuotientTorsion.instIsTorsionFree`、`Module.free_of_finite_type_torsion_free'`、
+`Submodule.quotientQuotientEquivQuotient` 全部能正常合成，`Module.finrank` 也不再有歧义。
+`M` 自身的实例来自 hypothesis（local instance，优先级更高），不受影响。
+
+**代价（写清楚）**：定理结论里的 `Module.finrank ℤ (M ⧸ torsion)` 携带的是
+`Quotient.module` 实例；**section 外面**默认解析成 `AddCommGroup.toIntModule`，
+两者不可 `rfl` 互换。为此在同一文件里给了钉死实例的公开口径：
+
+```
+noncomputable def torsionFreeRank (M) : ℕ :=
+  @Module.finrank ℤ (M ⧸ torsion ℤ M) _ _ (Quotient.module (torsion ℤ M))
+
+theorem card_quot_twoM' [Module.Finite ℤ M] (h2 : …) :
+    Nat.card (M ⧸ twoM M) = 2 ^ torsionFreeRank M
+```
+
+下游（`SelmerLayer`、`MWRank` 桥）请用 `card_quot_twoM'`。
+
+**还要补的**：`torsionFreeRank MW389` 与 `MWRank`（`Module.rank ℚ (ℚ ⊗[ℤ] MW389)`）之间的
+等式仍未证；这是「两个 rank 口径合一」那条待办的新形态（比原来干净：不再带实例歧义）。

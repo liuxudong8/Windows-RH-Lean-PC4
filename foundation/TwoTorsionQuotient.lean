@@ -40,9 +40,13 @@ import Mathlib.LinearAlgebra.FreeModule.Finite.Basic
 import Mathlib.LinearAlgebra.FiniteDimensional.Lemmas
 import Mathlib.LinearAlgebra.Matrix.Nonsingular
 import Mathlib.LinearAlgebra.Dimension.StrongRankCondition
+import Mathlib.RingTheory.PrincipalIdealDomain
+import Mathlib.RingTheory.Int.Basic
 import Mathlib.Data.ZMod.Basic
 
 namespace BSD.TwoTorsionQuotient
+
+set_option linter.style.haveILetI false
 
 open Submodule
 
@@ -217,56 +221,62 @@ end ModTwo
 一般 `M`：先商掉挠部分（`torsion ≤ 2M`，故 `2M` 在商里原样穿过），商模自由有限生成，
 自由情形计数。`rank` 取 `Module.finrank ℤ (M ⧸ torsion ℤ M)`。
 
-「商模 `M ⧸ torsion` 有限生成 + 自由」是 PID 结构定理那一侧的事，此处作为显式假设
-（`[Module.Finite]` 与 `[Module.Free]`），群论部分本身不依赖它。
-
-## 卡点记录：`ℤ` 商模的两个 `Module` 实例
+## 关键技巧：关掉默认的 ℤ-模实例
 
 `M ⧸ T` 上 `Quotient.module T`（semiring 取 `Int.instRing.toSemiring`）与默认
 `AddCommGroup.toIntModule`（取 `Int.instSemiring`）**不是 definitional 相等**，
-因此 `T.mkQ : M →ₗ[ℤ] M ⧸ T` 与「默认实例下的 `twoM (M ⧸ T)`」会撞车。
-本段的绕法：**商商同构只在 `AddSubgroup` 层面做**（不涉及 `Module` 实例）。 -/
+于是 `T.mkQ : M →ₗ[ℤ] M ⧸ T` 与「默认实例下的 `twoM (M ⧸ T)`」会撞车，
+连 `Module.finrank ℤ (M ⧸ T)` 都会解析成默认那一支。
 
-theorem card_quot_twoM [Module.Finite ℤ M]
-    [Module.Finite ℤ (M ⧸ Submodule.torsion ℤ M)]
-    [Module.Free ℤ (M ⧸ Submodule.torsion ℤ M)]
-    (h2 : ∀ y : M, y + y = 0 → y = 0) :
+本段用 `attribute [-instance] AddCommGroup.toIntModule` 在 section 内**关掉**那个默认实例，
+让 `M ⧸ T` 的 `ℤ`-模结构统一走 mathlib 原生的 `Quotient.module`：
+`mkQ` / `QuotientTorsion.instIsTorsionFree` / `free_of_finite_type_torsion_free'`
+才能正常合成，`Module.finrank` 也就不再有歧义。
+（`M` 自身走的是 hypothesis 实例，是 local instance，优先级更高，不受影响。） -/
+
+section IntModuleInstFix
+
+attribute [-instance] AddCommGroup.toIntModule
+
+theorem card_quot_twoM [Module.Finite ℤ M] (h2 : ∀ y : M, y + y = 0 → y = 0) :
     Nat.card (M ⧸ twoM M) = 2 ^ Module.finrank ℤ (M ⧸ Submodule.torsion ℤ M) := by
   classical
   set T := Submodule.torsion ℤ M
   have hTM : T ≤ twoM M := torsion_le_twoM h2
-  have hTM' : T.toAddSubgroup ≤ (twoM M).toAddSubgroup := hTM
-  -- `2M` 穿过商映射（`AddSubgroup` 层面，无 `Module` 实例问题）
-  have hmap : AddSubgroup.map (QuotientAddGroup.mk' T.toAddSubgroup) (twoM M).toAddSubgroup
-      = (twoM (M ⧸ T)).toAddSubgroup := by
-    ext x
-    constructor
-    · rintro ⟨z, hz, rfl⟩
-      obtain ⟨y, hy⟩ := mem_twoM.mp hz
-      change (QuotientAddGroup.mk' T.toAddSubgroup) z ∈ (twoM (M ⧸ T)).toAddSubgroup
-      rw [show (QuotientAddGroup.mk' T.toAddSubgroup) z
-          = (QuotientAddGroup.mk' T.toAddSubgroup) (y + y) from by rw [hy]]
-      rw [show (QuotientAddGroup.mk' T.toAddSubgroup) (y + y)
-          = (QuotientAddGroup.mk' T.toAddSubgroup) y
-            + (QuotientAddGroup.mk' T.toAddSubgroup) y from by rw [map_add]]
-      exact mem_twoM.mpr ⟨_, rfl⟩
-    · intro hx
-      obtain ⟨y, hy⟩ := mem_twoM.mp hx
-      obtain ⟨z, hz⟩ := Submodule.Quotient.mk_surjective T y
-      refine AddSubgroup.mem_map.mpr ⟨z + z, mem_twoM.mpr ⟨z, rfl⟩, ?_⟩
+  -- `2M` 原样穿过商映射
+  have hmap : twoM (M ⧸ T) = (twoM M).map T.mkQ := by
+    refine le_antisymm ?_ ?_
+    · rintro x ⟨y, hy⟩
+      obtain ⟨z, hz⟩ := T.mkQ_surjective y
+      refine Submodule.mem_map.mpr ⟨z + z, mem_twoM.mpr ⟨z, rfl⟩, ?_⟩
       rw [← hy, ← hz, map_add]
       rfl
+    · rintro x ⟨z, hz, rfl⟩
+      obtain ⟨y, hy⟩ := mem_twoM.mp hz
+      exact mem_twoM.mpr ⟨T.mkQ y, by rw [← map_add, hy]⟩
+  have hfin : Module.Finite ℤ (M ⧸ T) :=
+    Module.Finite.of_surjective (σ := RingHom.id ℤ) T.mkQ T.mkQ_surjective
+  haveI := hfin
+  have hfree : Module.Free ℤ (M ⧸ T) := Module.free_of_finite_type_torsion_free'
+  haveI := hfree
   calc Nat.card (M ⧸ twoM M)
-      = Nat.card (M ⧸ (twoM M).toAddSubgroup) := rfl
-    _ = Nat.card ((M ⧸ T) ⧸ AddSubgroup.map (QuotientAddGroup.mk' T.toAddSubgroup)
-          (twoM M).toAddSubgroup) :=
-        (Nat.card_congr (QuotientAddGroup.quotientQuotientEquivQuotient
-          T.toAddSubgroup (twoM M).toAddSubgroup hTM').toEquiv).symm
-    _ = Nat.card ((M ⧸ T) ⧸ (twoM (M ⧸ T)).toAddSubgroup) := by
-        rw [hmap]
-        rfl
-    _ = Nat.card ((M ⧸ T) ⧸ twoM (M ⧸ T)) := rfl
+      = Nat.card ((M ⧸ T) ⧸ (twoM M).map T.mkQ) :=
+        (Nat.card_congr (Submodule.quotientQuotientEquivQuotient T (twoM M) hTM).toEquiv).symm
+    _ = Nat.card ((M ⧸ T) ⧸ twoM (M ⧸ T)) := by rw [← hmap]
     _ = 2 ^ Module.finrank ℤ (M ⧸ T) := card_quot_twoM_of_free
+
+end IntModuleInstFix
+
+/-- 无挠商模的秩：`finrank ℤ (M ⧸ torsion ℤ M)`，实例钉死为 `Quotient.module`。
+这是「rank」的公开口径（`IntModuleInstFix` 外面用它，避免撞上默认的
+`AddCommGroup.toIntModule` 实例）。 -/
+noncomputable def torsionFreeRank (M : Type*) [AddCommGroup M] [Module ℤ M] : ℕ :=
+  @Module.finrank ℤ (M ⧸ Submodule.torsion ℤ M) _ _ (Quotient.module (Submodule.torsion ℤ M))
+
+/-- 下游友好入口：`#(M/2M) = 2 ^ torsionFreeRank M`。 -/
+theorem card_quot_twoM' [Module.Finite ℤ M] (h2 : ∀ y : M, y + y = 0 → y = 0) :
+    Nat.card (M ⧸ twoM M) = 2 ^ torsionFreeRank M :=
+  card_quot_twoM h2
 
 end BSD.TwoTorsionQuotient
 
