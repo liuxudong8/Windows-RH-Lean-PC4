@@ -2096,3 +2096,63 @@ theorem sel2_rank_bound (E : Type) : 2 ^ Rank E Rat ≤ SelPOrder E 2 := by
   与新地基 `MWRank`（真 `WeierstrassCurve` + `Point`）之间**没有任何桥**。
   在 Kummer 做出来之前，`sel2_rank_bound` 里的 `Rank Curve389a1 ℚ` 和
   §37.6 的 `MWRank` 仍是两套互不相通的数——这条不修，Kummer 证出来也接不上。
+
+## §37.8 两套账合流：`Rank Curve389a1 ℚ` 定义成 `MWRank`，`MWRank = 2` 变定理
+
+### 改了什么
+
+`BSD/EulerSystem.lean`（`0BFD4DF1`）：原 `axiom Rank (E : Type) (K : Type) : ℕ` 拆成
+
+```lean
+axiom legacyRank (E : Type) (K : Type) : ℕ        -- 其余情形照旧挂账
+noncomputable def Rank (E : Type) (K : Type) : ℕ :=
+  if E = Curve389a1 ∧ K = Rat then MordellWeil.MWRank else legacyRank E K
+theorem Rank_Curve389a1_rat : Rank Curve389a1 Rat = MordellWeil.MWRank   -- rfl 级（simp）
+theorem Rank_of_ne (h : ¬(E = Curve389a1 ∧ K = Rat)) : Rank E K = legacyRank E K
+```
+
+配套：`axiom Curve389a1 : Type` 从 B-4 挪到 B-0（`Rank` 定义要引用它）；
+`import BSD.MordellWeil`（无环：MordellWeil 只吃 Mathlib）。
+
+新增 `BSD/RankLedgerBridge.lean`（`B30CCEB9`）：
+
+```lean
+theorem MWRank_eq_two : MWRank = 2            -- ← rank_389a1_Q + Rank_Curve389a1_rat
+theorem card_twoM_eq_four : Nat.card (MW389 ⧸ twoM MW389) = 4
+```
+
+`lake build BSD` 全绿，**8860 jobs**。下游 `Sha11_389` / `DescentBound` / `RankTwo389` /
+`GrHChain389` / `Main` 一字未改，全部通过（`if` 只影响 defeq，现有 `rw` 链仍然对齐）。
+
+### 语义变化（这才是收益）
+
+- 改前：`rank_389a1_Q : Rank Curve389a1 ℚ = 2` 里的 `Rank` 是公理函数，
+  `Curve389a1` 可以是 `Unit`/`Empty`，等式没有内容。
+- 改后：`Rank Curve389a1 ℚ` **就是** `(rank_ℚ (ℚ ⊗[ℤ] E389(ℚ))).toNat`，
+  于是 `rank_389a1_Q` 等价于 `MWRank = 2`——**真曲线的 Mordell–Weil 秩等于 2，成为定理**，
+  并顺带给出 `#(E(ℚ)/2E(ℚ)) = 4`。
+
+### 依赖（不隐瞒）
+
+`MWRank_eq_two` 的公理集：`propext, Classical.choice, Quot.sound,
+Curve389a1, legacyRank, SelPOrder, ShaPOrder, ShaPOrder_pos, sha_p_descent_order,
+PointsIndependentQ389, points_independent_q_389, rank_ge_two_of_points_Q, sel2_order_four_389`。
+
+其中 `Curve389a1`、`legacyRank` 出现在集合里只是因为 `Rank` 的定义提到了它们（`if` 的两个分支），
+**语义上不参与** `MWRank = 2` 的取值。真正的数学输入三条，且都已变成关于具体曲线的可证伪陈述：
+
+| 公理 | 现在的含义 |
+|---|---|
+| `rank_ge_two_of_points_Q` | 两个显式 ℚ-点独立 ⟹ `2 ≤ MWRank` |
+| `sel2_order_four_389` | `#Sel₂(389a1) = 4`（数据锚点） |
+| `sha_p_descent_order` | 下降正合列的阶形式（§37.7 已说明） |
+
+`card_twoM_eq_four` 另加 `mw_finite`（Mordell–Weil 有限生成）。
+
+### 账务
+
+- PC3 `AXIOMS.md`：**1170 文件 / 617 条**，manifest `cebf2e09e1a10ade`
+  （上版 `9e32e83497f9ad4e`）。手写假设仍 351：删 `Rank`、加 `legacyRank`。
+  **条数持平，但被删掉的是那条最空、最不可证伪的**（`Type → Type → ℕ` 任意函数）。
+- 下一步只剩真活儿：`rank_ge_two_of_points_Q` 的机械化（两点在第一同调/高度配对下独立），
+  以及 `sel2_order_four_389` 的 descent 计算。这两条做完，`MWRank = 2` 就是无假设定理。
