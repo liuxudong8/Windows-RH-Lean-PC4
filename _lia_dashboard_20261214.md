@@ -2441,3 +2441,56 @@ SelPOrder, ShaPOrder, ShaPOrder_pos, sha_p_descent_order
 - "8908 行数值结论 ↔ 615 条欠账"目前有两座桥：§37.10（ell2cover 不变量/局部可解性）、
   §37.13（`#Sel₂ ≥ 4`）。下一座最值钱的是把 `sha_p_descent_order` 的**群层面**内容
   （Kummer 单射）写成真命题——那需要先把 `Sel₂` 从数值黑箱变成 `H¹` 的核，属于新地基级的活。
+
+---
+
+## §37.14 Kummer 单射写成群层面命题；`sha_p_descent_order` 的数值部分机械化
+
+**文件**：`BSD/DescentGroup.lean`（新，3071 jobs 独立可建；`Main.lean` 已 import）。
+`lake build BSD` = **8866 jobs** 全绿。
+
+### 做了什么
+
+把 `sha_p_descent_order`（`ShaPOrder E p = SelPOrder E p / p^rank`）拆成"群层面数据 + 计数"：
+
+```lean
+structure DescentData (Q : Type*) [AddCommGroup Q] where
+  Sel : Type*;  selGroup : AddCommGroup Sel;  selFinite : Finite Sel
+  Sha : Type*;  shaGroup : AddCommGroup Sha;  shaFinite : Finite Sha
+  kummer : Q →+ Sel
+  kummer_inj : Function.Injective kummer          -- ← Kummer 单射（命题形式）
+  coker : (Sel ⧸ kummer.range) ≃+ Sha            -- ← 余核 ≅ Ш[2]
+```
+
+定理（全部 kernel 内）：
+
+| 定理 | 陈述 | 闭包 |
+|---|---|---|
+| `card_range` | `#(im Kummer) = #Q`（单射给同构副本） | 三条标准公理 |
+| `card_sel` | `#Sel = #Q · #Ш` | 三条标准公理（**纯代数，零欠账**） |
+| `card_sha` | `#Ш = #Sel / #Q` | 同上 |
+| `kummer_ne_zero` | `x ≠ 0 ⟹ kummer x ≠ 0` | 同上 |
+| `sha_order_389` | `#Sel₂ = 2^{rank} · #Ш[2]` | `+ mw_finite` |
+| `sha_order_389_div` | `#Ш[2] = #Sel₂ / 2^{rank}` | `+ mw_finite` |
+| `pow_rank_le_card_sel` | `#Ш[2] > 0 ⟹ 2^{rank} ≤ #Sel₂`（重推 `sel2_rank_bound`） | `+ mw_finite` |
+
+关键点：`sha_order_389_div` 的闭包里**没有** `SelPOrder`、`ShaPOrder`、`ShaPOrder_pos`、
+`sha_p_descent_order`——那条数值 axiom 的 389a1 内容现在由"单射 + 余核同构 + 子群计数"
+纯代数推出。`mw_finite` 只为 `#(E/2E) = 2^{rank}`（`card_quot_twoM_MW389` 要 `toNat`）。
+
+### 剩下的唯一缺口（说清，不粉饰）
+
+`DescentData Q389` 的**存在性**：即 `Kummer : E(ℚ)/2E(ℚ) ↪ Sel₂(E)` 与
+`Sel₂/im ≅ Ш[2]`。这两条才是原 axiom 的真数学内容，现在它们是**一个可以写的命题**
+（`∃ D : DescentData Q389`），而不是一句话把群结构吞掉的数值。
+
+要把它从"命题"变成"定理"，必须：定义 `H¹(ℚ, E[2])`、把 `Sel₂` 定义为满足局部条件的
+元素集（`H¹(ℚ_v, E[2])` 的像内的核），再证 Kummer 的局部-整体相容。Mathlib 无任何
+Galois 上同调，这一步是本项目"新地基级"的活，不是接线。
+
+### 账务
+
+- axiom 未增未删（仍 615 条）；新增定理 7 条，其中 `card_sel` 零欠账。
+- 可以立即做、但价值不大的后续：把 `SelmerLayer` 里 `sha_p_descent_order` 的
+  389a1 调用点改用 `sha_order_389_div`，从而在 389a1 这条线上**不再引用**该 axiom
+  （账本条数不变，但依赖图更窄）。
