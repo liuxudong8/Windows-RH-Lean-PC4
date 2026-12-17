@@ -2400,3 +2400,44 @@ mw_finite  ≡  hquot  (弱 MW：E/2E 有限)
 - `AXIOMS` 条数**不变**（1173 文件 / 615 条，手写假设 349）：本轮没有新增或删除 axiom。
 - 收益不在条数，在于 `hdesc` 从"一句话假设"变成"三条可攻关的实值不等式"，并且
   ℕ-取整、Northcott 换算、强归纳装配三段全部**已证**，剩余风险单点化。
+
+---
+
+## §37.13 第二座桥：`#Sel₂(389a1) ≥ 4` 进 kernel
+
+**回答"这个做了吗"：没做。**此前 kernel 里关于 Sel₂ 只有两处：`§37.10` 的不变量/局部可解性
+（`Sel2Audit389`），和 `Sha11_389.sel2_order_four_389` 这条**等于 4 的数值锚点**——
+后者是"数据"，不是"结论"，而且闭包拖着 `mw_finite`、`legacyRank`、`points_independent_q_389`。
+
+**文件**：`BSD/Sel2LowerBound.lean`（新，2031 jobs 独立可建；`Main.lean` 已 import）。
+`lake build BSD` = **8865 jobs** 全绿。
+
+```lean
+theorem four_le_sel2_order_389 (h : Indep389) : 4 ≤ SelPOrder Curve389a1 2
+```
+
+证明三行：`4 = 2²` ≤ `2^rank`（`RankLower.two_le_MWRank_of_indep` + `Rank_Curve389a1_rat`）
+≤ `#Sel₂`（`SelmerLayer.sel2_rank_bound`，本身已是定理，不再挂账）。
+
+闭包（实测）：
+
+```
+propext, Classical.choice, Quot.sound,
+Curve389a1, legacyRank, mw_finite,
+SelPOrder, ShaPOrder, ShaPOrder_pos, sha_p_descent_order
+```
+
+**比走 `= 4` 锚点少两条**：`points_independent_q_389`（变成显式假设 `h`）与
+`sel2_order_four_389`（整条不用）。剩下的是 `mw_finite`（`MWRank` 要 `toNat`，必须有有限性；
+属标准 Mordell–Weil）、`sha_p_descent_order`（下降正合列的阶形式）、`ShaPOrder_pos`（单位类存在）。
+
+口径必须说清：这不是"证出了 Kummer 单射"。`sha_p_descent_order` 仍把
+`0 → E/2E → Sel₂ → Ш[2] → 0` 当作假设；本条只是把**数值侧的 ≥4 结论**换成了 kernel 定理，
+并且不再经过任何="4"的数据锚点。
+
+### 账务
+
+- `AXIOMS` 条数不变（axiom 未增未删），新定理 1 条。
+- "8908 行数值结论 ↔ 615 条欠账"目前有两座桥：§37.10（ell2cover 不变量/局部可解性）、
+  §37.13（`#Sel₂ ≥ 4`）。下一座最值钱的是把 `sha_p_descent_order` 的**群层面**内容
+  （Kummer 单射）写成真命题——那需要先把 `Sel₂` 从数值黑箱变成 `H¹` 的核，属于新地基级的活。
