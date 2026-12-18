@@ -2909,3 +2909,69 @@ mw_finite  ⟸  弱 MW（hquot：E/2E 有限）
   `para_same_x`、`para_all`、`heightEst`、`mw_finite_of_hquot`）全部
   `[propext, Classical.choice, Quot.sound]`，**零自定义公理**。
 * 待办：镜像 PC3/PC4、`python lia.py --emit-axioms .` 重跑总账（615 条预期不变，新增模块全为真定理）、推送。
+
+---
+
+## §37.22 把"唯一残留"变成具名命题：`WeakMW`
+
+### 37.22.1 动机
+
+§37.21.5 之后，`axiom mw_finite : Module.Finite ℤ MW389` 的全部内容已归约到一条算术输入。
+本节把这条输入**具名、隔离开、并给出它的等价覆盖形式**，总账从此不必再谈"整块公理"。
+
+### 37.22.2 新文件 `BSD/WeakMW.lean`
+
+| 名称 | 陈述 | axiom |
+|---|---|---|
+| `WeakMW` | `def WeakMW : Prop := Finite (MW389 ⧸ twoM MW389)` | — |
+| `covering_of_weakMW` | `WeakMW → ∃ S, ∀ P, ∃ s ∈ S, ∃ Q, P = s + Q + Q` | 零 |
+| `weakMW_of_covering` | 反向：有限覆盖 ⟹ `WeakMW` | 零 |
+| `weakMW_iff_covering` | 两者等价 | 零 |
+| `mw_finite_of_weakMW` | `WeakMW → Module.Finite ℤ MW389` | 零 |
+
+`#print axioms` 实测四条全为 `[propext, Classical.choice, Quot.sound]`。
+
+### 37.22.3 `weakMW_of_covering` 的构造
+
+代表系 `S : Finset MW389`、`hS : ∀ P, ∃ s ∈ S, ∃ Q, P = s + Q + Q`。
+取 `q : MW389 ⧸ twoM MW389`，用 `Quotient.out q` 作代表，`hS` 给出 `s` 与 `Q`，于是
+
+  `Quotient.out q = s + Q + Q` ⟹ `s − out q = −(Q + Q) ∈ twoM MW389`,
+
+由 `Submodule.Quotient.eq` 得 `mk s = mk (out q) = q`（`Quotient.out_eq`）。
+故 `fun s : S => mk s` 是满射，源有限 ⟹ `Finite`。
+
+### 37.22.4 记账口径
+
+- **已证**：`WeakMW ⟹ Module.Finite ℤ MW389`（§37.21 的 Northcott + 高度递减 + §37.22 的等价形式），零自定义 axiom。
+- **未证**：`WeakMW` 本身，即 `#E(ℚ)/2E(ℚ) = 4`。
+- 必要性方向 `Module.Finite ℤ MW389 ⟹ WeakMW`（"fg ℤ-模除以 2 倍是有限群"）数学上为真，
+  Lean 侧尚欠：需要 fg 模的结构定理或"`M ⧸ 2M` 作为 `ZMod 2`-模有限生成"的转移，教科书级但非接线。
+- 因此 `axiom mw_finite` 的语义现在是：**充分且（在数学上）必要地等于弱 MW**；本仓库只形式化了充分性。
+
+### 37.22.5 `WeakMW` 能不能证：2-下降的代价
+
+`WeakMW` 是弱 Mordell–Weil，只有两条路：
+
+1. **Selmer + Kummer**：`E/2E ↪ Sel₂`，需要 `H¹(ℚ, E[2])`。Mathlib 无 Galois 上同调，§37.14 已结案"不可减项"。
+2. **四次型 2-下降（Cassels）**：`E/2E ↪ {不变量的二元四次型}/≅`，系数全在 `ℚ`，**不需要上同调**。
+   代价分解：(a) 覆盖映射的构造约 1000+ 行；(b) 有限支撑引理（`p ∤ 2Δ` 处局部可解 ⟹ 参数是 `{2,389}`-支撑的单位类）
+   约 800–1500 行，需二次剩余 + `F_p` 上四次型的 `#C(F_p) ≥ p+1−2√p`（Mathlib 无 Hasse 界）；
+   (c) 单射性（Cassels）是深层定理，依赖文献，约 2000+ 行。
+
+**结论**：`WeakMW` 与 H¹ 同属"新地基"，不是本轮能啃的量级。它现在的价值是：把 615 条总账里
+那条最重的公理，压成一个陈述清楚、可独立攻关、且有等价可检查形式（有限覆盖）的命题。
+
+### 37.22.6 证书侧
+
+`certs/SEL2-389.json`（schema `bsd-sel2-2descent/0.3`）独立复核通过：`route A` 用
+`ellrank(E,2) = [2,2,0,·]` 得 `rank ≤ dim Sel₂ ≤ 2`，`selmer_order = 4`，不需 Sha 输入；
+`audit_sel2_389.py` 末行 `"status": "PASS"`。该证书与 `WeakMW` 目标值一致（4），
+但它钉的是 `#Sel₂`，不是 `#E/2E`——两者之间正是 Kummer 单射，即 §37.14 的不可减项。
+
+### 37.22.7 账
+
+- `BSD/WeakMW.lean` 新建，`lake build BSD` 8874 jobs 绿，`Main.lean` 已加 `ParaProof`/`ParaFull`/`WeakMW` 三条 import
+  （此前 `Main.lean` 并未 import `ParaProof`/`ParaFull`，属镜像历史欠账，本次一并补上）。
+- 三方哈希见下节推送记录；`AXIOMS.md` 条数复核见 §37.21.6 之后的运行结果。
+

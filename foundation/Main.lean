@@ -26,6 +26,9 @@ import BSD.HeightDup
 import BSD.ParaAlg
 import BSD.Sym2Height
 import BSD.HeightRootBound
+import BSD.ParaProof
+import BSD.ParaFull
+import BSD.WeakMW
 
 /-!
 # 弱 BSD 秩 1 的 Lean 形式化骨架（BSD）
