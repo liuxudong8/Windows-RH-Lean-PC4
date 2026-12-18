@@ -2543,3 +2543,100 @@ mw_finite  ⟸  弱 MW（hquot：E/2E 有限）
 - axiom 未增未删（仍 615 条）；新增定理 9 条，全部零欠账。
 - 下一块：`tri` 与 `dup`。`dup`（`4h(Q) − C ≤ h(2Q)`）可用倍增公式的次数 4 估计；
   `tri` 需要 bidegree (2,2)（§37.12 已定位）。两条都是纯高度估计，不再牵涉群论。
+
+## §37.16  dup 的 Lean 实体（`BSD/HeightDup.lean`）
+
+产物：`BSD/HeightDup.lean`（新建，`lake build BSD.HeightDup` = 3630 jobs 独立可建；
+`lake build BSD` = 8868 jobs 全绿；`Main.lean:25` 已接 import）。
+
+### 37.16.1 定理链
+
+| 定理 | 内容 | 公理 |
+|---|---|---|
+| `dbl_x_eq` | `x(2P) = (x⁴+4x²−2x+3)/(4x³+4x²−8x+1)`（`y ≠ negY`） | 3 条标准 |
+| `bezout_a_int` / `bezout_b_int` | `Q00·Φ + Q01·Ψ = 389a⁷`、`Q10·Φ + Q11·Ψ = 389b⁷` | 3 条标准 |
+| `bezout_a` / `bezout_b` | `q00·Φ + q01·Ψ = a⁷`、`q10·Φ + q11·Ψ = b⁷` | 3 条标准 |
+| `dbl_height_ge_of_bound` | 常数参数化：`C + 4·logHeight₁ x ≤ logHeight₁(x(2P))` | 3 条标准 |
+| `exists_dup_const` | `∃ C, ∀ Q : MW389, 4·hx Q − C ≤ hx (Q+Q)` | 3 条标准 |
+
+`#print axioms` 全部为 `[propext, Classical.choice, Quot.sound]`，零新增 axiom。
+常数是存在性的（`logHeight_eval_ge'` 经 `obtain`），不是显式的；显式常数要算
+`mulHeightBound qfun`，未做。
+
+### 37.16.2 数学口径
+
+- `dup` 是**下界**：`4h(Q) − C ≤ h(2Q)`，只能靠"分子分母无公共零点"（resultant
+  `Res_b(Φ,Ψ) = 151321a¹⁶ = 389²a¹⁶` 非零）拿到，`iSup` 之类取 sup 的路线不行。
+- 三个情形：`O`（`hx = 0`，且 `O+O = O` 由 `rfl`）、2-挠点（`P+P = 0` ⟹ `2y+1 = 0`
+  ⟹ `Ψ(x) = 0`，常数取 `Ctors := sSup(4hx '' Ψ的根集)`）、一般点（`dbl_height_ge_of_bound`）。
+  整体常数 `max (max (−C) Ctors) 0`。
+- **不需要**证明"无有理 2-挠点"：根集可以空，`sSup ∅` 取先验值，不影响不等式。
+
+### 37.16.3 两个实现坑（下次别重踩）
+
+1. **`ring` 在 `MvPolynomial` 上不合并 `C a * C b`，也不认 `C 1 * X 0 = X 0`。**
+   带 `C` 系数的 Bézout 恒等式直接 `ring` 必失败（残留 `C a * C b` 原子）。
+   解法：系数写成**自然数字面量**（`389 * X 0 ^ 3`，而不是 `C 389 * X 0 ^ 3`），
+   恒等式变成整系数版 `= 389·a⁷`，`ring` 直接过；有理化另用一步
+   `natCast389 : ((389 : F2)) = C (389 : ℚ) := (C_eq_coe_nat 389).symm` +
+   `C (1/389) * (389 * p) = p`（`← mul_assoc`、`← C_mul`、`norm_num`）。
+2. **`Classical.choose (logHeight_eval_ge' …)` 在 `isDefEq` 上打爆心跳**
+   （`2000000` 都不够，那个 `∀ p {x} (_h)` 的类型检查太重）。解法：不要 `def Cbez`，
+   改成常数参数化引理 `dbl_height_ge_of_bound (C) (hC : ∀ p {x}, …)`，在
+   `exists_dup_const` 里 `obtain ⟨C, hC⟩ := logHeight_eval_ge' …` 局部用。
+
+### 37.16.4 与 rank ≤ 2 的关系
+
+`dup` 只是 `mw_finite` 三分量里的一个。要真推出 `Module.Finite ℤ MW389`，还差：
+
+- `tri₂`：`h(P+Q) ≤ 2hP + 2hQ + C`（§37.12 诊断出的**因子 2 形式**；加法型 `tri`
+  与 `dup` 联立在 `P = Q` 处自相矛盾，`HeightEst` 结构字段必须换掉）；
+- 弱 MW：`Finite (MW389 ⧸ 2·MW389)`（`MWRankBridge.card_quot_twoM_MW389` 反依赖
+  `mw_finite`，属循环，需要独立来源）。
+
+## §37.17 `HeightEst` 换成因子 2 口径：`mw_finite` 只剩一条 `tri₂`
+
+§37.12 的加法型 `tri`（`|h(P+Q) − hP − hQ| ≤ C`）与 `dup` 在 `P = Q` 处联立会推出
+`h(Q) ≤ C` 全局有界，装配空洞。本节按 Silverman VIII.3.1 的下坡形式把它换掉。
+
+### 37.17.1 结构改动（`BSD/HeightDescent.lean`）
+
+| 旧 | 新 |
+|---|---|
+| `tri : ∀ P Q, |h(P+Q) − hP − hQ| ≤ C` | `tri₂ : ∀ P Q, h(P+Q) ≤ 2hP + 2hQ + C` |
+| `tri_upper : h(P+Q) ≤ hP + hQ + C` | `tri₂_upper : h(P+Q) ≤ 2hP + 2hQ + C` |
+| `four_mul_height_le : 4hQ ≤ hP + Cs + 2C` | `4hQ ≤ 2hP + 2Cs + 2C` |
+| `hdesc_real` 阈值 `Cs + 2C + 4` | `Cs + C + 2` |
+| `Bn Cs C = ⌈Cs + 2C + 4⌉` | `⌈Cs + C + 2⌉` |
+
+推导：`P = s + Q + Q` ⟹ `P + (−s) = Q + Q` ⟹ `h(Q+Q) ≤ 2hP + 2h(s) + C`（用 `h(−s) = h(s)`）
+⟹ `4hQ ≤ 2hP + 2Cs + 2C` ⟹ `hQ ≤ (hP + Cs + C)/2 < hP − 1`（当 `hP > Cs + C + 2`）。
+比率 1/2 仍 < 1，余量 > 1，够付 `⌊·⌋` 的 1。`hdesc_nat` 的取整步不变。
+
+### 37.17.2 新增两个字段实体（`BSD/HeightDescent.lean`）
+
+- `hx_nonneg : 0 ≤ hx E389 P`（`Height.zero_le_logHeight₁`）
+- `hx_neg : hx E389 (−P) = hx E389 P`（`x(−P) = x(P)`；零点的 `−0` 需先 `show hx (−(0:MW389))`，
+  直接对 `Point.zero` 写 `rfl` 不成立，`match` 卡住）
+
+与该文件的 `dup` 实体（`BSD/HeightDup.lean` 的 `exists_dup_const`）合起来，`HeightEst`
+六个字段里已有三个是定理。
+
+### 37.17.3 装配收口（`BSD/HeightDup.lean`）
+
+`mw_finite_of_tri₂ (S) (hS) (C₁) (hC₁) (tri₂) (Cs) (hCs) (hs) : Module.Finite ℤ MW389`
+—— 内部 `obtain ⟨C₂, hC₂⟩ := exists_dup_const`，取 `C := max C₁ (max C₂ 0)`，
+把 `tri₂`（常数 `C₁`）与 `dup`（常数 `C₂`）并到同一个常数上，再走 `mw_finite_of_height_estimates_hx`。
+
+`#print axioms`：`hx_nonneg` / `hx_neg` / `hdesc_nat` / `mw_finite_of_tri₂` 全部
+`[propext, Classical.choice, Quot.sound]`。`lake build BSD` = 8868 jobs 全绿。
+
+### 37.17.4 账单现状
+
+`mw_finite` 现在的唯一剩余数学缺口就是一条命题：
+
+    tri₂ : ∃ C, ∀ P Q : MW389, hx (P+Q) ≤ 2·hx P + 2·hx Q + C
+
+它的内容就是 `x(P+Q)` 作为 `(x_P, y_P, x_Q, y_Q)` 的有理函数的 **bidegree (2,2) 估计**
+（`addX x₁ x₂ ℓ`，`ℓ = (y₂−y₁)/(x₂−x₁)`），需要 `logHeight_eval_le'` 那一侧（分子分母
+分别估上界）。这不是装配问题，是实打实的一块估计工作。

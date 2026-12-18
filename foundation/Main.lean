@@ -22,6 +22,7 @@ import BSD.HeightDescent
 import BSD.Sel2LowerBound
 import BSD.DescentGroup
 import BSD.HeightNorthcott
+import BSD.HeightDup
 
 /-!
 # 弱 BSD 秩 1 的 Lean 形式化骨架（BSD）
@@ -327,6 +328,7 @@ theorem weak_BSD_37a1 :
   rw [algebraic_rank_K_eq_one, analytic_rank_K_eq_one]
 
 end BSD
+
 
 
 
