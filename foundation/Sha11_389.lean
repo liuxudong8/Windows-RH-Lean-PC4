@@ -1,6 +1,7 @@
 import BSD.EulerSystem
 import BSD.SelmerLayer
 import BSD.RankLower
+import BSD.Sel2LowerBound
 
 open BSD.EulerSystem
 
@@ -322,23 +323,30 @@ theorem rank_ge_two_of_points_Q : PointsIndependentQ389 → 2 ≤ Rank Curve389a
 theorem rank_ge_two_389_Q : 2 ≤ Rank Curve389a1 Rat :=
   rank_ge_two_of_points_Q points_independent_q_389
 
-/-- |Sel₂(389a1)| = 4。
+/-- **2-下降上界**：`#Sel₂(389a1) ≤ 4`，即 `dim_{F₂} Sel₂ ≤ 2`——"没有第四个类"。
 
-    **口径（2026-12-17 修，见 §37.10）**：旧注释的"A*/A*² 枚举 + 类数 h = 1 ⟹ |H¹| = 4"
-    属于 E[2] ≠ 0 的 2-同源下降模型，对 389a1（E[2](ℚ) = 0）不成立，已废弃。
-    现行的、可复算的论证是 rank-window 论证，**不需要 Ш[2] 输入**：
+    **口径（2026-12-19 收紧，§37.24）**：这里只挂**上界**，不挂等式。
+    下界 `4 ≤ #Sel₂` 是**定理**（`BSD.Sel2LowerBound.four_le_sel2_order_389`，
+    只用两独立点 + descent 阶关系 + `#Ш[2] ≥ 1`）。于是
 
-    · `ellrank(E,2) = [r1, r2, s, L]`，实测 `r1 = r2 = 2`；
-    · `rank ≤ dim Sel₂ ≤ r2`（上界即 2-下降的 Selmer 界），故 `dim Sel₂ = 2`，
-      于是 `#Sel₂ = 2² = 4`；旁证：`ell2cover` 基大小为 2。
+      `#Sel₂ = 4` ⟸ 上界（本条，2-下降的 Selmer 界）∧ 下界（真证）。
 
-    证书：`certs/SEL2-389.json` v0.3（`sha256_of_body = da3d5f6e…3689`，
-    文件 sha256 见 `certs/SHA256SUMS`），复算命令 `python certs/audit_sel2_389.py`。
-    kernel 内可查的那一半（两条四次型的不变量 `(I,J) = (112, −1712)`、
-    `Jac(C) = E389` 的 `6⁴/6⁶` 标度、以及局部见证的整数）在 `BSD/Sel2Audit389.lean`。
-    本文件保留 `axiom`，因为 `SelPOrder` 是不透明函数，且 `dim Sel₂ ≤ 2` 所需的下降
-    群结构 / 局部条件不在 Mathlib 里。 -/
-axiom sel2_order_four_389 : SelPOrder Curve389a1 2 = 4
+    原来那条 `axiom sel2_order_four_389 : SelPOrder … = 4` 把两个方向揉成一个等式，
+    现在拆开：上界才是 2-下降真正输出的东西（`ellrank(E,2)` 的 `r2 = 2`），
+    下界根本不需要下降（两个点的独立性就够）。
+
+    证书：`certs/SEL2-389.json` v0.3（`sha256_of_body = da3d5f6e…3689`），
+    复算 `python certs/audit_sel2_389.py`。kernel 内可查的那一半在
+    `BSD/Sel2Audit389.lean`（两条四次型的 `(I,J) = (112,−1712)`、`Jac(C) = E389`
+    的 `6⁴/6⁶` 标度、**以及每条 cover 的整点 `(0,1)`**——整点即每个位上的点，
+    所以 `p = 2`、`p = 389` 两张特征表无需单列）。 -/
+axiom sel2_order_le_four_389 : SelPOrder Curve389a1 2 ≤ 4
+
+/-- **`#Sel₂(389a1) = 4`**：上界（`sel2_order_le_four_389`，2-下降）
+    与下界（`Sel2LowerBound.four_le_sel2_order_389`，两独立点）复合，**不再是公理**。 -/
+theorem sel2_order_four_389 : SelPOrder Curve389a1 2 = 4 :=
+  le_antisymm sel2_order_le_four_389
+    (Sel2LowerBound.four_le_sel2_order_389 points_independent_q_389)
 
 /-- rank_{ℚ}(389a1) ≤ 2：`2^rank ≤ #Sel₂ = 4 = 2²`，pow 单调双向（**真证**）。 -/
 theorem rank_le_two_389_Q : Rank Curve389a1 Rat ≤ 2 := by

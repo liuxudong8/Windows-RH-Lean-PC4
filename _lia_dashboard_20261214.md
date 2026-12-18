@@ -3038,3 +3038,66 @@ mw_finite  ⟸  弱 MW（hquot：E/2E 有限）
 - 总账条数不变（一条 axiom 换成一条 axiom），但 615 里对应条目从
   `Module.Finite ℤ MW389`（黑箱）变为 `Finite (MW389 ⧸ 2·MW389)`（具名、可攻、有等价覆盖形式）。
 
+
+---
+
+## §37.24 `sel2_order_four_389` 收紧：等式 → 上界公理 + 定理下界
+
+### 37.24.1 勘账：两张"特征表"其实是多余的
+
+原计划给 `p = 2`、`p = 389` 各做一张局部特征表。核账后发现不必：PARI 返回的两条
+2-cover 都有**整点** `(0,1)`
+
+  `C₁ = x⁴ − 4x³ − 2x² + 8x + 1`，`C₂ = x⁴ − 4x³ + 10x² + 1`，两者 `R(0) = 1`。
+
+一个整点就是**每个** `ℚ_p` 与 `ℝ` 上的点——不需要 Hensel，也不需要好约化扩张。
+所以 `route_D_locality` 里那些 `% 8 = 1`、`R(−40) > 0` 的散点见证，被一条恒等式吞掉。
+这一点已在 `BSD/Sel2Audit389.lean` 落地：
+
+| 名称 | 内容 | axiom |
+|---|---|---|
+| `covers` | `[(1,-4,-2,8,1), (1,-4,10,0,1)]` | — |
+| `covers_table` | `∀ q ∈ covers, I q = 112 ∧ J q = −1712 ∧ 1² = R q 0` | `[propext, Quot.sound]` |
+| `C1_integral_point` / `C2_integral_point` | `1² = R(±…) 0` | 同上 |
+| `C1_mod2` / `C2_mod2` | `R(0) % 2 = 1` | 同上 |
+| `C1_mod389` / `C2_mod389` | `R(0) % 389 = 1`（`v₃₈₉ = 0`，平方单位） | 同上 |
+
+注意一个限定：`I/J` 相符证明这**确实是** `E389` 的 2-cover；但"两条 cover ⟹ Sel₂ 恰有 3 个非平凡类"
+这一步仍不在 kernel 里（`ell2cover` 只给基，不给完整类集）。
+
+### 37.24.2 口径收紧（本节主要改动）
+
+原来是一条把两个方向揉在一起的等式锚点。现在拆开：
+
+| | 名称 | 陈述 | 性质 |
+|---|---|---|---|
+| 上界 | `sel2_order_le_four_389` | `SelPOrder Curve389a1 2 ≤ 4` | **公理**（`BSD/Sha11_389.lean:343`） |
+| 下界 | `four_le_sel2_order_389` | `Indep389 → 4 ≤ SelPOrder …` | 定理（`BSD/Sel2LowerBound.lean:31`，早已存在） |
+| 等式 | `sel2_order_four_389` | `= 4` | **定理**（`BSD/Sha11_389.lean:347`，`le_antisymm`） |
+
+为什么这是真收紧而不是改名：
+
+- 上界 `dim_{F₂} Sel₂ ≤ 2` 是 **2-下降真正输出的东西**（`ellrank(E,2)` 的 `r2 = 2`）。
+- 下界 `4 ≤ #Sel₂` **不需要下降**：两独立点 + descent 阶关系 + `#Ш[2] ≥ 1` 就够。
+- 旧等式把两者绑死；现在下界由机器证明，公理只承担上界。**强度严格下降**（等式 ⟹ 不等式，反之不成立）。
+
+`#print axioms BSD.Sha11_389.sel2_order_four_389` 实测闭包：
+`[propext, Classical.choice, Quot.sound, Curve389a1, legacyRank, weakMW_389, SelPOrder, ShaPOrder, ShaPOrder_pos, sha_p_descent_order, points_independent_q_389, sel2_order_le_four_389]`
+——`sel2_order_four_389` 已不在其中，它现在是定理。
+
+### 37.24.3 证书映射
+
+新增 `certs/SEL2-389-LEAN.json`（schema `bsd-sel2-lean-map/0.1`），只做映射、不新增数值断言：
+数值仍以 `certs/SEL2-389.json` v0.3（`sha256_of_body = da3d5f6e…3689`，`audit_sel2_389.py` PASS）为准。
+文件里明确列出`仍不在 kernel` 的三件事：`SelPOrder` 不透明、有限支撑引理（需 `F_p` 上四次型的 Hasse 界）、
+`dim Sel₂ ≤ 2` 未由局部条件实算。
+
+### 37.24.4 账
+
+- `BSD/Sel2Audit389.lean`、`BSD/Sha11_389.lean` 修改；`certs/SEL2-389-LEAN.json` 新建。
+- `lake build BSD` 8875 jobs 绿；PC3 构建 + `lia.py` 复核见下。
+- 条数不变（一条 axiom 换一条 axiom），但对应条目从 `SelPOrder … = 4`（等式锚点）
+  变成 `SelPOrder … ≤ 4`（2-下降上界），等式已成定理。
+- 付账的边界要说清：这**没有**把 `SelPOrder` 变成定义，也没有把 Sel₂ 的集合级构造搬进来；
+  真降条数仍要 2-下降（§37.22.5）。
+

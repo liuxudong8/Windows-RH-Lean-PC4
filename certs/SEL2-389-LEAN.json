@@ -1,0 +1,72 @@
+{
+  "schema": "bsd-sel2-lean-map/0.1",
+  "purpose": "把 certs/SEL2-389.json v0.3 的数值结论映射到 kernel 侧的可检查形式，并记录 2026-12-19 的口径收紧（等式 → 上界 + 定理下界）。本文件不含新的数值断言，数值一律以 v0.3 为准。",
+  "numeric_source": {
+    "file": "certs/SEL2-389.json",
+    "schema": "bsd-sel2-2descent/0.3",
+    "audit": "python certs/audit_sel2_389.py   → status PASS",
+    "sha256_of_body": "da3d5f6e60318704626e684b58224255be443d006c9927767ea1be69c2293689"
+  },
+  "claim": {
+    "before": "axiom sel2_order_four_389 : SelPOrder Curve389a1 2 = 4   （等式，单个数据锚点）",
+    "after": {
+      "upper_bound_axiom": {
+        "name": "BSD.Sha11_389.sel2_order_le_four_389",
+        "type": "SelPOrder Curve389a1 2 ≤ 4",
+        "meaning": "dim_{F2} Sel_2 ≤ 2，即 2-下降的 Selmer 上界，没有第四个类",
+        "location": "BSD/Sha11_389.lean:343"
+      },
+      "lower_bound_theorem": {
+        "name": "BSD.Sel2LowerBound.four_le_sel2_order_389",
+        "type": "Indep389 → 4 ≤ SelPOrder Curve389a1 2",
+        "inputs": [
+          "两个显式点的独立性（points_independent_q_389）",
+          "descent 阶关系 sha_p_descent_order",
+          "#Sha[2] ≥ 1（ShaPOrder_pos）",
+          "sel2_rank_bound（已是定理）"
+        ],
+        "needs_2_descent": false
+      },
+      "equality_now_theorem": {
+        "name": "BSD.Sha11_389.sel2_order_four_389",
+        "proof": "le_antisymm sel2_order_le_four_389 (four_le_sel2_order_389 points_independent_q_389)",
+        "location": "BSD/Sha11_389.lean:347",
+        "axiom_closure": [
+          "propext", "Classical.choice", "Quot.sound",
+          "BSD.EulerSystem.Curve389a1", "BSD.EulerSystem.legacyRank",
+          "BSD.MordellWeil.weakMW_389",
+          "BSD.SelmerLayer.SelPOrder", "BSD.SelmerLayer.ShaPOrder",
+          "BSD.SelmerLayer.ShaPOrder_pos", "BSD.SelmerLayer.sha_p_descent_order",
+          "BSD.Sha11_389.points_independent_q_389",
+          "BSD.Sha11_389.sel2_order_le_four_389"
+        ]
+      }
+    }
+  },
+  "local_solubility_tables": {
+    "finding": "p = 2 与 p = 389 两张特征表都不需要单列：两条 cover 都有整点 (0,1)，一个整点就是每个 Q_p 与 R 上的点（不需要 Hensel、不需要好约化扩张）。",
+    "lean": {
+      "covers": "BSD/Sel2Audit389.lean:107",
+      "table_theorem": "BSD/Sel2Audit389.lean:134  covers_table : ∀ q ∈ covers, I q = 112 ∧ J q = −1712 ∧ 1² = R q 0",
+      "integral_points": [
+        "BSD/Sel2Audit389.lean:114  C1_integral_point",
+        "BSD/Sel2Audit389.lean:117  C2_integral_point"
+      ],
+      "prime_checks": [
+        "C1_mod2 / C2_mod2   : R(0) % 2 = 1（奇单位）",
+        "C1_mod389 / C2_mod389 : R(0) % 389 = 1（389 处平方单位，v = 0）"
+      ],
+      "axiom_closure_of_table": ["propext", "Quot.sound"]
+    },
+    "covers": [
+      [1, -4, -2, 8, 1],
+      [1, -4, 10, 0, 1]
+    ]
+  },
+  "still_outside_kernel": [
+    "SelPOrder 仍是不透明函数：Lemma『Sel_2(E) 的阶 = 局部可解 cover 类的个数』没有形式化（需要 Selmer 群的集合级定义）",
+    "有限支撑引理（p ∤ 2Δ 处局部可解 ⟹ 类为 {2,389}-支撑的单位类）：需要 F_p 上四次型的 #C(F_p) ≥ p+1−2√p，Mathlib 无",
+    "dim Sel_2 ≤ 2 本身仍只是上界公理，未由局部条件实算得到"
+  ],
+  "ledger_note": "条数不变（一条 axiom 换一条 axiom）；强度严格下降：等式 → 不等式，且等式现在是定理。总账 615 条、manifest 见 AXIOMS.md。"
+}

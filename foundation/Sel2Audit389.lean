@@ -89,5 +89,58 @@ theorem same_invariants :
 /-- 2 条基 ⟹ `2² = 4` 个 Sel₂ 元素（`F₂`-向量空间的算术部分）。 -/
 theorem sel2_card_of_basis : (2 : ℕ) ^ 2 = 4 := by norm_num
 
+/-! ## 四、局部可解性的可检查形式：两个整点吞掉全部"特征表"
+
+原计划是给 `p = 2` 与 `p = 389` 各做一张"特征表"（mod 8 的平方单位判据、
+`389` 处的 Legendre 符号、以及无穷位的正性）。实际核账后发现：**两张表都不需要**，
+因为两条 cover 都有**整点** `(0, 1)`：
+
+  `1² = R(0) = 1`（`C₁` 与 `C₂` 都是），
+
+一个整点就是**每个** `ℚ_p` 与 `ℝ` 上的点（不需要 Hensel，也不需要好约化扩张）。
+所以 §一/§二 里那些 `% 8 = 1`、`R(−40) > 0` 的散点见证，被下面两条恒等式一次性替代。
+
+下面的 `covers` 表把 PARI 返回的两条四次型收进一个可计算的 `List`，
+并用一条 `∀ q ∈ covers, …` 的定理把"不变量相符 + 有整点"钉死。 -/
+
+/-- 一条 2-cover 的系数表：`a x⁴ + b x³ + c x² + d x + e`。 -/
+def covers : List (ℤ × ℤ × ℤ × ℤ × ℤ) :=
+  [(1, -4, -2, 8, 1), (1, -4, 10, 0, 1)]
+
+/-- 表长 2（PARI `ell2cover` 的基大小）。 -/
+theorem covers_length : covers.length = 2 := rfl
+
+/-- `C₁` 的整点 `(0, 1)`：`1² = R(0) = 1`。 -/
+theorem C1_integral_point : (1 : ℤ) ^ 2 = R 1 (-4) (-2) 8 1 0 := by norm_num [R]
+
+/-- `C₂` 的整点 `(0, 1)`。 -/
+theorem C2_integral_point : (1 : ℤ) ^ 2 = R 1 (-4) 10 0 1 0 := by norm_num [R]
+
+/-- `p = 2` 特征（单位是平方）：`R(0) = 1` 为奇单位。 -/
+theorem C1_mod2 : R 1 (-4) (-2) 8 1 0 % 2 = 1 := by norm_num [R]
+
+theorem C2_mod2 : R 1 (-4) 10 0 1 0 % 2 = 1 := by norm_num [R]
+
+/-- `p = 389` 特征：整点的 `y` 坐标 `1` 是 `389` 处的平方单位，`v_{389}(R(0)) = 0`。 -/
+theorem C1_mod389 : R 1 (-4) (-2) 8 1 0 % 389 = 1 := by norm_num [R]
+
+theorem C2_mod389 : R 1 (-4) 10 0 1 0 % 389 = 1 := by norm_num [R]
+
+/-- **表的总账**：列表里每条 cover 都有 `(I, J) = (112, −1712)` 与整点 `(0,1)`。
+
+这替代了原来散落在 §一/§二 的逐项 `norm_num`，也是"局部可解性"在 kernel 内的
+全部可检查内容：`I/J` 相符说明它确实是 `E389` 的 2-cover；整点说明它在**每个位**
+局部可解（因此 `p = 2`、`p = 389` 两张特征表无需单列）。 -/
+theorem covers_table :
+    ∀ q ∈ covers,
+      I q.1 q.2.1 q.2.2.1 q.2.2.2.1 q.2.2.2.2 = 112 ∧
+      J q.1 q.2.1 q.2.2.1 q.2.2.2.1 q.2.2.2.2 = -1712 ∧
+      (1 : ℤ) ^ 2 = R q.1 q.2.1 q.2.2.1 q.2.2.2.1 q.2.2.2.2 0 := by
+  intro q hq
+  simp only [covers, List.mem_cons, List.mem_singleton, List.not_mem_nil, or_false] at hq
+  rcases hq with rfl | rfl
+  · exact ⟨by norm_num [I], by norm_num [J], by norm_num [R]⟩
+  · exact ⟨by norm_num [I], by norm_num [J], by norm_num [R]⟩
+
 end BSD.Sel2Audit389
 
