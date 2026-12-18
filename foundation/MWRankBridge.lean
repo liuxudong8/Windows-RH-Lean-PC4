@@ -15,6 +15,7 @@
 
 import BSD.TwoTorsionQuotient
 import BSD.MordellWeil
+import BSD.WeakMW
 import Mathlib.LinearAlgebra.Dimension.Torsion.Basic
 import Mathlib.LinearAlgebra.Dimension.Localization
 import Mathlib.RingTheory.Localization.BaseChange

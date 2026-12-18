@@ -168,10 +168,16 @@ open scoped TensorProduct
 /-- `E(ℚ)` 的秩：`ℚ ⊗_ℤ E(ℚ)` 的 `ℚ`-维数（有限生成时等于自由部分的秩）。 -/
 noncomputable def MWRank : ℕ := (Module.rank ℚ (ℚ ⊗[ℤ] MW389)).toNat
 
-/-- **Mordell–Weil 定理（外部定理，挂账 axiom）**：`E(ℚ)` 是有限生成阿贝尔群。
+/-
+**`mw_finite` 已不在本文件挂账。**
 
-本文件唯一的 axiom，断言的是一句标准数学陈述（不是"某个 `ℕ` 等于 2"）。
-Mathlib 有了 Weil–Châtelet / 高度下降之后这条可退役。 -/
-axiom mw_finite : Module.Finite ℤ MW389
+§37.21–§37.22 之后，`Module.Finite ℤ MW389` 是**定理**：
+
+  `BSD.MordellWeil.mw_finite`（定义在 `BSD/WeakMW.lean`）
+  `:= BSD.ParaFull.mw_finite_of_weakMW weakMW_389`,
+
+其中 `weakMW_389 : Finite (MW389 ⧸ 2·MW389)` 是 `BSD/WeakMWAxiom.lean` 里
+唯一的 Mordell–Weil 类公理。使用 `mw_finite` 的文件应当 `import BSD.WeakMW`。
+-/
 
 end BSD.MordellWeil

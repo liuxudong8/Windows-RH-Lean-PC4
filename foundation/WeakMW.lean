@@ -1,6 +1,7 @@
 /-
 Copyright: 2026 liuxudong8.
 -/
+import BSD.WeakMWAxiom
 import BSD.ParaFull
 import BSD.DescentAssembly
 
@@ -28,9 +29,8 @@ namespace BSD.ParaFull
 
 open BSD.MordellWeil
 
-/-- 弱 Mordell–Weil（2-下降的目标命题）：
-`E(ℚ)/2E(ℚ) = MW389 ⧸ 2·MW389` 有限。 -/
-def WeakMW : Prop := Finite (MW389 ⧸ TwoTorsionQuotient.twoM MW389)
+/- 弱 Mordell–Weil 现在定义在低层 `BSD.WeakMWAxiom`（命名空间 `BSD.MordellWeil`），
+因为它就是挂账公理 `weakMW_389` 的类型。此处只保留归约引理。 -/
 
 /-- 有限商 ⟹ 有限覆盖（代表系）。 -/
 theorem covering_of_weakMW (h : WeakMW) :
@@ -72,3 +72,15 @@ theorem mw_finite_of_weakMW (h : WeakMW) : Module.Finite ℤ MW389 :=
   mw_finite_of_hquot h
 
 end BSD.ParaFull
+
+namespace BSD.MordellWeil
+
+/-- **Mordell–Weil 有限生成（现在是定理，不是公理）**：
+`MW389` 作为 `ℤ`-模有限生成。
+
+`MW389` 沿 §37.21 的下降链（Northcott + `para` + `dup`）从唯一的挂账公理
+`weakMW_389 : Finite (MW389 ⧸ 2·MW389)` 推出。 -/
+theorem mw_finite : Module.Finite ℤ MW389 :=
+  BSD.ParaFull.mw_finite_of_weakMW weakMW_389
+
+end BSD.MordellWeil

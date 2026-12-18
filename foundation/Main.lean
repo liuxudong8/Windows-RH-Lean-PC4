@@ -28,6 +28,7 @@ import BSD.Sym2Height
 import BSD.HeightRootBound
 import BSD.ParaProof
 import BSD.ParaFull
+import BSD.WeakMWAxiom
 import BSD.WeakMW
 
 /-!

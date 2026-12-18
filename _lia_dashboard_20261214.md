@@ -2975,3 +2975,66 @@ mw_finite  ⟸  弱 MW（hquot：E/2E 有限）
   （此前 `Main.lean` 并未 import `ParaProof`/`ParaFull`，属镜像历史欠账，本次一并补上）。
 - 三方哈希见下节推送记录；`AXIOMS.md` 条数复核见 §37.21.6 之后的运行结果。
 
+
+---
+
+## §37.23 改接线：`axiom mw_finite` 退役，公理表改读 `weakMW_389`
+
+### 37.23.1 先纠正一个数字
+
+§37.21 记的"下游 6 个文件、20 处依赖"是**按字符串数出来的，把注释算进去了**。
+逐行核对后，真正在代码里用 `mw_finite` 的只有两处：
+
+| 文件 | 行 | 用法 |
+|---|---|---|
+| `MWRankBridge.lean` | 58 | `have := mw_finite`（`card_quot_twoM_MW389`） |
+| `RankLower.lean` | 94 | `haveI := mw_finite`（`two_le_MWRank_of_indep` 一侧的 `toNat` 口径） |
+
+`DescentAssembly`(7)、`HeightDescent`(5)、`RankLedgerBridge`(1)、`Sel2LowerBound`(2) 全是文档串。
+所以这不是"半天活"，是**二十分钟活**——前提是解决 import 方向。
+
+### 37.23.2 import 方向：公理下沉，定理上抬
+
+难点不在改引用，而在依赖图：`WeakMW` 若定义在 `BSD/WeakMW.lean`（顶层），
+`MWRankBridge` 就在它下面，不能反向 import。解法是把**公理**放到低层、把**定理**放到能被 import 的位置：
+
+1. 新文件 `BSD/WeakMWAxiom.lean`（只 import `MordellWeil` + `TwoTorsionQuotient`）：
+   ```
+   namespace BSD.MordellWeil
+   def WeakMW : Prop := Finite (MW389 ⧸ TwoTorsionQuotient.twoM MW389)
+   axiom weakMW_389 : WeakMW
+   end
+   ```
+2. `BSD/MordellWeil.lean:175` 的 `axiom mw_finite : Module.Finite ℤ MW389` **删除**，原处只留注释指向新位置。
+3. `BSD/WeakMW.lean` 里的 `def WeakMW` 删除（改用第 1 步的低层定义），末尾新增
+   ```
+   namespace BSD.MordellWeil
+   theorem mw_finite : Module.Finite ℤ MW389 :=
+     BSD.ParaFull.mw_finite_of_weakMW weakMW_389
+   end
+   ```
+4. `BSD/MWRankBridge.lean` 加一行 `import BSD.WeakMW`。文件里 `mw_finite` 这个名字一字不改就解析到新定理；
+   `RankLower` 通过 `MWRankBridge` 传递拿到 `haveI`，零改动。
+
+无环验证：`WeakMW → ParaFull → ParaProof/HeightDup → HeightDescent → DescentAssembly → {MordellWeil, TwoTorsionQuotient}`，
+而 `MWRankBridge` 只被 `RankLower/Sha11_389/DescentGroup/…` 依赖，链上无文件 import 它，故 `MWRankBridge → WeakMW` 不成环。
+
+### 37.23.3 结果（`#print axioms` 实测）
+
+| 声明 | 公理闭包 |
+|---|---|
+| `BSD.MordellWeil.mw_finite` | `[propext, Classical.choice, Quot.sound, BSD.MordellWeil.weakMW_389]` |
+| `BSD.MWRankBridge.card_quot_twoM_MW389` | 同上 |
+| `BSD.MordellWeil.weakMW_389` | 自己（唯一 Mordell–Weil 类公理） |
+| `BSD.RankLedgerBridge.card_twoM_eq_four` | `weakMW_389` + `Curve389a1`/`legacyRank`/`SelPOrder`/`ShaPOrder`/`ShaPOrder_pos`/`sha_p_descent_order`/`points_independent_q_389`/`sel2_order_four_389` |
+
+**语义变化**：`Module.Finite ℤ MW389` 从"公理"变成"定理"，
+公理表里那条最重的条目现在是一句关于商群的有限性陈述，且它的证明义务明确落在 2-下降上。
+
+### 37.23.4 账
+
+- `BSD/WeakMWAxiom.lean` 新建；`BSD/{MordellWeil,WeakMW,MWRankBridge,Main}.lean` 修改。
+- `lake build BSD` 8875 jobs 绿；`Main.lean` 现 import `ParaProof/ParaFull/WeakMWAxiom/WeakMW`。
+- 总账条数不变（一条 axiom 换成一条 axiom），但 615 里对应条目从
+  `Module.Finite ℤ MW389`（黑箱）变为 `Finite (MW389 ⧸ 2·MW389)`（具名、可攻、有等价覆盖形式）。
+
