@@ -10,17 +10,22 @@ Northcott（`hfin`）、高度沿 2-下降严格变小（`hdesc`）。本文件�
 
 `hdesc` 的真实数学内容是**两条实值估计**，其余是初等换算：
 
-    (准三角₂)  h(P + Q) ≤ 2·h(P) + 2·h(Q) + C
-    (准倍增)   4·h(Q) − C ≤ h(Q + Q)
+    (准平行四边形律)  h(P + Q) + h(P − Q) ≤ 2·h(P) + 2·h(Q) + C
+    (准倍增)          4·h(Q) − C ≤ h(Q + Q)
 
-**为什么准三角必须是因子 2 形式**：加法型 `|h(P+Q) − hP − hQ| ≤ C` 与准倍增在
-`P = Q` 处联立会推出 `h(Q) ≤ C` 全局有界，整个下降空洞。根子是：加法型准三角只对
-**典范高度** ĥ 成立（ĥ(2P) = 4ĥ(P) 精确），而这里只有朴素高度 `logHeight₁ ∘ x`。
-下坡用的正是 Silverman VIII.3.1 的形式：`h(P+Q) ≤ 2hP + 2hQ + C`。
+**为什么不是加法型准三角**：`|h(P+Q) − hP − hQ| ≤ C` 与准倍增在 `P = Q` 处联立会推出
+`h(Q) ≤ C` 全局有界，整个下降空洞。根子是：加法型准三角只对**典范高度** ĥ 成立
+（ĥ(2P) = 4ĥ(P) 精确），而这里只有朴素高度 `logHeight₁ ∘ x`。
+
+**为什么是"和形式"而不是旧的 `tri₂`**：单根形式 `h(P+Q) ≤ 2hP + 2hQ + C` 从和形式
+丢掉非负项 `h(P−Q)` 即得（`tri₂_upper`），反过来不行；而高度机器（Mathlib 的
+`WeierstrassCurve.addSubMap` + `abs_logHeight_addSubMap_sub_two_mul_logHeight_le`）
+只能produce对称组合 `(x(P+Q)x(P−Q), x(P+Q)+x(P−Q))` 的高度。所以和形式是唯一
+有证明路线、又够用的那一版。代数半见 `BSD/ParaAlg.lean`。
 
 由 `P = s + Q + Q` 与 `h(s) ≤ Cs`：
 
-    h(Q + Q) = h(P + (−s)) ≤ 2·h(P) + 2·h(s) + C   （准三角₂，取 `(P, −s)`，用 `h(−s) = h(s)`）
+    h(Q + Q) = h(P + (−s)) ≤ 2·h(P) + 2·h(s) + C   （和形式取 `(P, −s)`，丢掉 `h(P+s) ≥ 0`）
     4·h(Q) ≤ h(Q + Q) + C                          （准倍增）
     ⟹  4·h(Q) ≤ 2·h(P) + 2·Cs + 2C
     ⟹  h(Q) ≤ (h(P) + Cs + C)/2 < h(P) − 1        （只要 h(P) > Cs + C + 2）
@@ -29,11 +34,10 @@ Northcott（`hfin`）、高度沿 2-下降严格变小（`hdesc`）。本文件�
 
 ## 边界
 
-`HeightEst` 的 `tri₂` / `dup` / `neg` 都还没有 Lean 实体。其中 `dup` 已由
-`BSD/HeightDup.lean` 的 `exists_dup_const` 给出（零 axiom）；`neg` 来自 `x(−P) = x(P)`；
-`tri₂` 待做（`BSD/PointHeight.lean` 的 `logHeight_addSubMap_sym2x_le` 与
-`BSD/Bidegree11.lean` 的 bidegree (1,1) 界是工具）。本文件证明的是：**这三条一旦给出，
-`hdesc` 及其 ℕ-版本、与 `hfin` 的对接全部自动成立**，装配部分零风险。
+`HeightEst` 的 `para` / `dup` / `neg` 里，`nonneg`、`neg`、`dup` 已是定理
+（`hx_nonneg`、`hx_neg`、`BSD/HeightDup.lean` 的 `exists_dup_const`），只剩 `para` 一条假设。
+本文件证明的是：**这几条一旦给出，`hdesc` 及其 ℕ-版本、与 `hfin` 的对接全部自动成立**，
+装配部分零风险。
 -/
 
 import BSD.DescentAssembly
@@ -55,16 +59,24 @@ structure HeightEst (h : MW389 → ℝ) where
   /-- 常数。 -/
   C : ℝ
   C_nonneg : 0 ≤ C
-  /-- 因子 2 型（下坡型）准三角：`h(P+Q) ≤ 2hP + 2hQ + C`（Silverman VIII.3.1）。 -/
-  tri₂ : ∀ P Q : MW389, h (P + Q) ≤ 2 * h P + 2 * h Q + C
+  /-- **准平行四边形律（和形式）**：`h(P+Q) + h(P−Q) ≤ 2hP + 2hQ + C`。
+
+  这是唯一有证明路线的那一版：Mathlib 的 `WeierstrassCurve.addSubMap` +
+  `abs_logHeight_addSubMap_sub_two_mul_logHeight_le` 给的就是对称组合
+  `(x(P+Q)x(P−Q), x(P+Q)+x(P−Q))` 的高度，而单根形式（旧的 `tri₂`）拿不到。
+  它比 `tri₂` 强，但下降论证只用得到它（见 `tri₂_upper`）。 -/
+  para : ∀ P Q : MW389, h (P + Q) + h (P - Q) ≤ 2 * h P + 2 * h Q + C
   /-- 准倍增：`4h(Q) − C ≤ h(Q + Q)`（`BSD/HeightDup.lean` 的 `exists_dup_const`）。 -/
   dup : ∀ Q : MW389, 4 * h Q - C ≤ h (Q + Q)
   /-- 关于取负不变。 -/
   neg : ∀ P : MW389, h (-P) = h P
 
+/-- 从和形式丢非负项得到单根形式：`h(P+Q) ≤ 2hP + 2hQ + C`。 -/
 theorem tri₂_upper (E : HeightEst h) (P Q : MW389) :
-    h (P + Q) ≤ 2 * h P + 2 * h Q + E.C :=
-  E.tri₂ P Q
+    h (P + Q) ≤ 2 * h P + 2 * h Q + E.C := by
+  have h := E.para P Q
+  have h0 := E.nonneg (P - Q)
+  linarith
 
 /-- **核心不等式**：`P = s + Q + Q`、`h s ≤ Cs` ⟹ `4·h(Q) ≤ 2·h(P) + 2·Cs + 2C`。 -/
 theorem four_mul_height_le (E : HeightEst h) {P s Q : MW389} (hP : P = s + Q + Q)

@@ -377,15 +377,16 @@ theorem exists_dup_const :
         le_trans (le_max_left _ _) (le_max_left _ _)
       linarith
 
-/-- **合成（`dup` 已实体化版）**：代表系 + `tri₂` ⟹ `Module.Finite ℤ MW389`。
+/-- **合成（`dup` 已实体化版）**：代表系 + `para` ⟹ `Module.Finite ℤ MW389`。
 
 `HeightEst` 的六个字段里，`nonneg`（`hx_nonneg`）、`neg`（`hx_neg`）、`dup`
-（本文件的 `exists_dup_const`）都已是定理，只剩 `tri₂` 一条是假设。 -/
-theorem mw_finite_of_tri₂
+（本文件的 `exists_dup_const`）都已是定理，只剩 `para`（准平行四边形律，和形式）
+一条是假设——它比旧的 `tri₂` 强，但只有它有证明路线（`BSD/ParaAlg.lean` 给代数半）。 -/
+theorem mw_finite_of_para
     (S : Finset MW389)
     (hS : ∀ P : MW389, ∃ s ∈ S, ∃ Q : MW389, P = s + Q + Q)
     {C₁ : ℝ} (hC₁ : 0 ≤ C₁)
-    (tri₂ : ∀ P Q : MW389, hx E389 (P + Q) ≤
+    (para : ∀ P Q : MW389, hx E389 (P + Q) + hx E389 (P - Q) ≤
       2 * hx E389 P + 2 * hx E389 Q + C₁)
     {Cs : ℝ} (hCs : 0 ≤ Cs) (hs : ∀ s ∈ S, hx E389 s ≤ Cs) :
     Module.Finite ℤ MW389 := by
@@ -395,12 +396,12 @@ theorem mw_finite_of_tri₂
     { nonneg := fun P => HeightDescent.hx_nonneg P
       C := max C₁ (max C₂ 0)
       C_nonneg := le_trans (le_max_right C₂ 0) (le_max_right C₁ (max C₂ 0))
-      tri₂ := ?_
+      para := ?_
       dup := ?_
       neg := fun P => HeightDescent.hx_neg P } Cs hCs hs
   · intro P Q
     have h1 : C₁ ≤ max C₁ (max C₂ 0) := le_max_left _ _
-    linarith [tri₂ P Q]
+    linarith [para P Q]
   · intro Q
     have h1 : C₂ ≤ max C₁ (max C₂ 0) :=
       le_trans (le_max_left C₂ 0) (le_max_right C₁ (max C₂ 0))

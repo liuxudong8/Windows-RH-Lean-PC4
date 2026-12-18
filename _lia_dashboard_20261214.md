@@ -2640,3 +2640,272 @@ mw_finite  ⟸  弱 MW（hquot：E/2E 有限）
 它的内容就是 `x(P+Q)` 作为 `(x_P, y_P, x_Q, y_Q)` 的有理函数的 **bidegree (2,2) 估计**
 （`addX x₁ x₂ ℓ`，`ℓ = (y₂−y₁)/(x₂−x₁)`），需要 `logHeight_eval_le'` 那一侧（分子分母
 分别估上界）。这不是装配问题，是实打实的一块估计工作。
+
+## §37.18 准平行四边形律的代数半落地：`BSD/ParaAlg.lean`
+
+**结论先行**：`tri₂` 的证明路线变了。不是"双次数 (2,2) 直接估 `addX`"，而是
+**（代数半）`addSubMap` 恒等式 + （高度半）准平行四边形律**。代数半本轮已落地并零 axiom；
+高度半里出现了 `Mathlib` 现成引擎，缺的是"对称函数高度 ↔ 单根高度"这一步。
+
+### 37.18.1 发现的 Mathlib 基建（本轮最重要的事）
+
+`Mathlib/AlgebraicGeometry/EllipticCurve/Affine/AddSubMap.lean`（作者 Michael Stoll, 2026）
+定义了 `WeierstrassCurve.addSubMap`：把 `(s,t,u) = (x(P)x(Q), x(P)+x(Q), 1)` 送到
+`(x(P+Q)x(P−Q) : x(P+Q)+x(P−Q) : 1)` 的三条二次形式，并附
+`addSubMapCoeff` + `addSubMapCoeff_condition`（Bézout 型，带 `Δ⁻¹`）。
+`Mathlib/NumberTheory/Height/EllipticCurve.lean` 已有定理
+
+    abs_logHeight_addSubMap_sub_two_mul_logHeight_le :
+      ∃ C, ∀ x : Fin 3 → K, |logHeight (addSubMap W eval x) − 2 * logHeight x| ≤ C
+
+即**对称函数这一层的准平行四边形律已经是定理**；该文件 TODO 只剩
+"Show that the map really does what it is claimed to do" 与"定义朴素高度"。
+=> 我们这条 `tri₂` 不再是"从零形式化的高度机器"，而是**主线 Mathlib 上的一步**。
+
+### 37.18.2 本轮落地的代数半（`BSD/ParaAlg.lean`，3631 jobs，已接 Main，全量 8869 jobs 绿）
+
+对 389a1（`b₂=4, b₄=−4, b₆=1, b₈=−3`）显式验证：
+
+    D·(x₃ + x₄) = B,   D·x₃·x₄ = A,   D = (x₁−x₂)²,
+    A = x₁²x₂² + 4x₁x₂ − x₁ − x₂ + 3,
+    B = 2x₁²x₂ + 2x₁x₂² + 4x₁x₂ − 4x₁ − 4x₂ + 1.
+
+即 `addSubMap` 在 `(x₁x₂, x₁+x₂, 1)` 上的值，与真的 `(x₃x₄, x₃+x₄, 1)` 在 `D` 倍意义下重合。
+定理名：`ParaAlg.curve_eq₁/₂`、`xOf_add_eq`、`xOf_sub_eq`、`addsub_sum`、`addsub_prod`。
+`#print axioms` 全部 = `[propext, Classical.choice, Quot.sound]`。
+
+**为什么 `y` 能消掉**（这是本轮的技术要点）：不是 `y² = x³+x²−2x−y`（留 `y`），而是配方
+`(2y+1)² = Ψ(x)`；于是 `(y₂−y₁)² + (y₁+y₂+1)² = 2(y₁²+y₂²) + 2(y₁+y₂) + 1`，两条曲线方程相加
+把 `y₁+y₂` 消掉，只剩 `2x₁³+2x₁²−4x₁+2x₂³+2x₂²−4x₂+1`。`−Q = (x₂, −y₂−1)`（`a₃=1` 别忘）。
+
+**实现坑**：`nlinarith` 清不掉这个 6 次恒等式（失败）；`field_simp` 之后直接 `grind` 一次过；
+`grind [e1, e2]` 反而报 "redundant parameter"（本仓库开了该 linter，是 error）。
+
+### 37.18.3 记账口径变更（重要）
+
+方向必须写清楚：和形式 `para : hx(P+Q) + hx(P−Q) ≤ 2hxP + 2hxQ + C` **蕴含**
+`tri₂`（`hx(P−Q) ≥ 0`，丢掉那一项即得）。也就是说 `para` **更强**。
+但可用的高度机器（`logHeight_eval_le'` / `_ge'` + `addSubMapCoeff`）只给得出对称函数
+（`x₃x₄`、`x₃+x₄`）那一个高度，不给单根高度；`tri₂` 弱，却正因如此没有独立证明路线。
+所以要做的是**把假设换成更强的 `para`**，并把它证出来——不是拿弱命题当挡箭牌。
+而下降论证只用得到 `para`：`4hx Q ≤ hx(2Q) + C₁ = hx(P−s) + C₁ ≤ 2hxP + 2hx(s) + C₁ + C₂`
+（`para` 取 `(P, −s)` 并丢掉 `hx(P+s) ≥ 0`），比率 1/2，结论不变。
+=> 建议把 `HeightEst.tri₂` 换成 `para`（更强、可证），条数不变。**此变更尚未执行，等确认。**
+
+### 37.18.4 剩余两个缺口（细分到位）
+
+1. **对称高度**：`logHeight₁(x₁x₂, x₁+x₂) ≈ hx₁ + hx₂`。
+   上界（`logHeight₁_mul_le` / `_add_le`）已有；下界要 `logHeight_eval_ge'` + Bézout，
+   或者直接用 Stoll 的 `abs_logHeight_addSubMap_...` 往返一次。
+2. **根界**（真正的新东西）：`hx₃ + hx₄ ≤ logHeight₁(x₃x₄, x₃+x₄) + C`。
+   逐位证明已写出（乘性高度 = 各 places 的 `log⁺` 之和）：
+   * 非阿基米德 place，若 `|x₃|,|x₄| > 1` 则 `log⁺|x₃| + log⁺|x₄| = log|σ|`，直接够；
+     若一者 `≤ 1`，则另一者 `≤ max(|π|,1)`（用 `x₃+x₄ = π` 的强三角不等式）；
+   * 阿基米德 place（只有一个）：`|x| ≤ 2max(|π|,√|σ|,1)`，只多一个 `log 2`。
+   合计常数就是 `log 2`，不需要 `(#places)·log2`——关键是"`p`-adic place 上 `|x|>1` 必有 `|x|≥2`"
+   这条把计数项吸收掉。
+   实现成本：要直接对 `archAbsVal` / `nonarchAbsVal` / `mulHeight` 做逐位乘积论证，
+   Mathlib 没有现成的"逐位 ⟹ 全局"引理，估计 100–200 行。
+
+**下一步**：先 37.18.4 的第 1 条（半天内可完），再啃第 2 条；两条都落地后 `para` 成立，
+`HeightEst` 只剩 `para` 一条假设，`mw_finite` 的另一半（弱 MW 有限）另行处理。
+
+
+### 37.18.5 已执行：`HeightEst.tri₂` → `para`
+
+（用户确认后执行，2026-12-18）
+
+- `BSD/HeightDescent.lean`：`HeightEst` 字段 `tri₂` 删掉，换成
+  `para : ∀ P Q, h(P+Q) + h(P−Q) ≤ 2hP + 2hQ + C`；新增派生引理
+  `tri₂_upper`（丢 `h(P−Q) ≥ 0` 得单根形式），`four_mul_height_le` / `hdesc_real` /
+  `hdesc_nat` / `mw_finite_of_height_estimates(_hx)` 全部不用改证明，只靠 `tri₂_upper` 接口。
+  头注释改为"和形式 + 为什么只能是和形式"。
+- `BSD/HeightDup.lean`：`mw_finite_of_tri₂` → `mw_finite_of_para`（假设换 `para`）。
+- 全量 `lake build BSD` = 8869 jobs 绿；
+  `_axcheck_para.lean` 打印 `tri₂_upper / four_mul_height_le / hdesc_real / hdesc_nat /
+  mw_finite_of_para / addsub_sum / addsub_prod` 全部 = `[propext, Classical.choice, Quot.sound]`。
+- 于是 `HeightEst` 六字段里四条是定理（`nonneg / neg / dup` + 派生的 `tri₂_upper` 接口），
+  `mw_finite` 的剩余假设就一条：`para`。它的两个缺口见 37.18.4。
+
+## §37.19 §37.18.4 第 1 条落地：对称函数高度的**系数 1** 上界（`BSD/Sym2Height.lean`）
+
+### 37.19.1 定理
+
+    sym2_logHeight_le (x₁ x₂ : ℚ) :
+      logHeight ![x₁x₂, x₁+x₂, 1] ≤ logHeight₁ x₁ + logHeight₁ x₂ + Csym
+    Csym := totalWeight ℚ * log (Nat.card (Fin 2 × Fin 2)) + logHeight A
+
+3632 jobs 独立可建；已接 `Main.lean`（全量 8870 jobs 绿）；零 axiom。
+
+**系数 1 是这条的全部意义**。用 `logHeight₁_mul_le` / `logHeight₁_add_le` 硬拼会得
+
+    h(x₁x₂) ≤ hx₁+hx₂,  h(x₁+x₂) ≤ hx₁+hx₂+log2,  再加"向量高度 ≤ 各分量高度之和"
+
+最后一步就把 1 变成 2，链条末端 `2·(2(hx₁+hx₂)) = 4hx`，下降比率顶到 1，作废。
+
+### 37.19.2 怎么弄到 1：张量 + 常系数线性映射
+
+1. 张量 `(x₁,1) ⊗ (x₂,1) = (x₁x₂, x₁, x₂, 1)`（下标 `Fin 2 × Fin 2`），
+   `Height.logHeight_fun_mul_eq` 给的是**等式** `h(张量) = hx₁ + hx₂`。
+2. `(x₁x₂, x₁+x₂, 1)` 是这个张量经常数矩阵 `A : Fin 3 × (Fin 2×Fin 2) → ℚ`
+   （元素只有 0/1，第 1 行两个 1 落在 `(0,1)`、`(1,0)`）的线性像。
+3. 用 `Height.logHeight_linearMap_apply_le`：
+
+       h(A·y) ≤ totalWeight K · log (Nat.card ι) + h(A) + h(y)
+
+   `ι = Fin 2×Fin 2` ⇒ `Nat.card = 4`（`by simp` 可算）；于是常数是 `totalWeight·log 4 + h(A)`，
+   与被加数**无关**，系数保持 1。
+
+**这才是"bidegree (2,2) ⇒ 系数 2"的正确读法**：双次数 2 付给的是 `h(A) + h(y)` 里的
+`h(y)`（一次），不是 2·h(y)。此前把 `logHeight_eval_le'` 的 `N=2` 当成"系数 2"是误读——
+那个 2 是因为把两个点的坐标塞进**同一个**向量、被同质化到同一权重上。分开成张量就没这个 2。
+
+### 37.19.3 未做完、也没藏起来的部分
+
+* `Csym` 里 `totalWeight ℚ` 没化简成 1（要 `InfinitePlace ℚ` 的基数，`Multiset.card` 不好推）；
+  `logHeight A = 0` 也没证（`⨆ i, v (A i)` 在 Fintype 上归约不动）。两者都是**常数**，
+  不影响 `∃ C` 口径；要写进论文的显式常数时再补。
+* 所以 `Csym` 仍是"定义出来的数"，不是 `log 4`。这一点和 §37.16 的 `Cbez` 同性质。
+
+### 37.19.4 剩余
+
+`para` 链条现在只剩**一格**：
+
+    hx(P+Q) + hx(P−Q)  ≤  h(x₃x₄, x₃+x₄) + C        ← 根界（§37.18.4 第 2 条，100–200 行）
+
+后面两格已到位：`ParaAlg.addsub_sum/addsub_prod`（投影恒等式）+ §37.19 的系数 1 上界
++ Stoll 的 `abs_logHeight_addSubMap_sub_two_mul_logHeight_le`。
+
+## §37.20 §37.18.4 第 2 条落地：根界（`BSD/HeightRootBound.lean`）
+
+### 37.20.1 定理
+
+    max_mul_max_le_sup_abv (v) (x y) :            -- 阿基米德位
+      max (v x) 1 * max (v y) 1 ≤ 2 · ⨆ i : Fin 3, v ![xy, x+y, 1]
+    max_mul_max_le_sup_abv_of_isNonarchimedean (hv) (x y) :   -- 非阿基米德位
+      max (v x) 1 * max (v y) 1 ≤ ⨆ i : Fin 3, v ![xy, x+y, 1]        ← 系数 1
+    mulHeight₁_mul_le_root (x y) :
+      h₁ x · h₁ y ≤ 2 ^ totalWeight K · h ![xy, x+y, 1]
+    logHeight₁_mul_le_root (x y) :
+      h x + h y ≤ totalWeight K · log 2 + h ![xy, x+y, 1]
+    logHeight₁_add_le_root (x y) :  h x + h y ≤ h ![xy, x+y, 1] + Croot
+
+`Croot := totalWeight K * log 2`。8871 jobs 全绿（`Main.lean` 第 28 行 import），五条全零 axiom。
+
+### 37.20.2 逐位账（这次是真逐位，不是草图）
+
+全局式 = 逐位不等式 × 积单调性。两处细节与 §37.18.4 的草稿不同：
+
+1. **非阿基米德位系数是 1，而且"`|x|>1 ⟹ |x|≥2`"根本没用上。**
+   草稿里我写"p-adic 上 `|x|>1` 必有 `|x|≥2`，把计数项吸收"——那笔账不存在。
+   真实论证只有三条：两个都 `>1` 时左端 `= v(xy)` 正好是右端的一项；一个 `>1` 一个 `≤1` 时
+   用强三角 `v x = v((x+y) + (−y)) ≤ max(v(x+y), v y) ≤ max(v(x+y), 1)`；两个都 `≤1` 时
+   左端 `= 1 ≤ M`。**整数性完全不需要**，所以这条对任意可容许绝对值族成立，不止 ℚ。
+2. **阿基米德位那份 2 无法省。** `v x = v((x+y) − y) ≤ v(x+y) + v y ≤ M + 1 ≤ 2M`（用 `M ≥ 1`）。
+   每个阿基米德位付一次 `log 2`，总常数 `totalWeight K · log 2`，对 ℚ 是 `log 2`（若 `totalWeight ℚ = 1`，未证，仍留符号）。
+
+### 37.20.3 技术坑（都已踩过，别重踩）
+
+* `AbsoluteValue.add_le` 要 `[Semiring R]`，`Field` 不是 Semiring ⇒ 必须走 `AbsoluteValue.sub_le_add`
+  （`[Ring R]`）配 `x = (x+y) − y`。
+* `rw [e]` 配 `e : y = (x+y) − x` 会把 `y` 在 `(x+y)−x` 里再重写一遍，goal 变
+  `v (x+y−x) = v (x + (x+y−x) − x)`。必须把 `e` 写成 **`(x+y) − x = y`**，让 rw 只动右端。
+* `(archAbsVal.map fun _ => 2).prod` 不能靠 `rw [Multiset.map_const]`（`fun _ => 2` 与
+  `Function.const` 只 delta 等价），要显式 `show ... = Function.const _ 2 from rfl`。
+* `Multiset.prod_map_le_prod_map₀ f g h0 h` 的 `h0` 是 **f** 的非负性不是 g；
+  `finprod_le_finprod` 第二个参数同理。`mul_le_mul` 要的是右端非负，那笔得自己给
+  （`Multiset.prod_map_nonneg`，注意它的元素已经是 ℝ，不是 `AbsoluteValue`）。
+
+### 37.20.4 `para` 剩余账（three-of-four 已完成）
+
+| 环节 | 状态 |
+|---|---|
+| 根界 `h x₃ + h x₄ ≤ h(x₃x₄, x₃+x₄, 1) + Croot` | **已证**（本节） |
+| `ParaAlg.addsub_sum/prod`：`addSubMap ⦃x₁,x₂,1⦆ = (x₁−x₂)² · (x₃x₄, x₃+x₄, 1)` | 已证（§37.18.2） |
+| 标度不变 ⇒ `h(addSubMap …) = h(x₃x₄, x₃+x₄, 1)` | `logHeight_smul_eq_logHeight` 现成 |
+| Stoll `abs_logHeight_addSubMap_sub_two_mul_logHeight_le` ⇒ `≤ 2h(x₁,x₂,1) + C` | Mathlib 现成 |
+| `h(x₁,x₂,1) ≤ h x₁ + h x₂` | `mulHeight_comp_le`（`![x₁,x₂,1]` 是张量 `![x₁x₂,x₁,x₂,1]` 经 `Fin 3 ↪ Fin 2×Fin 2` 的像） |
+| 点侧记账：`x₁ ≠ x₂ ⟹ P+Q, P−Q 都是 `some`，且 `x(−Q) = x₂` | 未做（`add_of_X_ne` / `neg_some`） |
+
+也就是 `para` 现在**只剩装配**：把上面五行串起来，付 `Csym` 与 `Croot` 两个常数之和。
+没有新的数学缺口了。
+
+---
+
+## §37.21 `para` 全量：`x₁ = x₂` 的退化支 + `HeightEst` 实体（零 axiom）
+
+### 37.21.1 问题
+
+`§37.20` 的链条在 `x₁ ≠ x₂` 上闭合（`BSD/ParaProof.lean`，`para_of_x_ne`）。当 `x₁ = x₂` 时
+`D = (x₁−x₂)² = 0`，`addSubMap` 恒等式两侧同时退化，必须另给一条估计：
+
+    h_x(2P) ≤ 4 h_x(P) + C                        （dup 的**上界**方向）
+
+`BSD/HeightDup.lean` 只有下界 `4h − C ≤ h(2Q)`（`exists_dup_const`）。
+
+### 37.21.2 上界的来源：`N = 4` 的齐次多项式族
+
+`dbl_x_eq` 给出 `x(2P) = Num/Den`，
+
+    Num = x⁴ + 4x² − 2x + 3,     Den = 4x³ + 4x² − 8x + 1.
+
+把这一对写成 `(x,1)` 的 **4 次齐次**多项式族的取值：
+
+    dupNum = X₀⁴ + 4X₀²X₁² − 2X₀X₁³ + 3X₁⁴
+    dupDen = 4X₀³X₁ + 4X₀²X₁² − 8X₀X₁³ + X₁⁴
+
+两条都证 `IsHomogeneous 4`（`dupNum_homog`、`dupDen_homog`，走 `isHomogeneous_X_pow` +
+`IsHomogeneous.mul / C_mul / add / sub`）。族 `dupP : Fin 2 → MvPolynomial (Fin 2) ℚ` 用
+`if i = 0 then dupNum else dupDen` 而不是向量——**这是关键**：`![a,b] i` 在 `fin_cases` 之后
+会留下 `⟨0,⋯⟩` 与 beta-redex，`Matrix.cons_val_zero/one/two` 只匹配字面 `0/1/2`，`rw` 直接失配。
+`if` 版没有投影，`dupP_zero/dupP_one` 是 `simp` 级。
+
+`logHeight_eval_le'`（`N = 4`）给 `∃ C₀, ∀ x, h(dupP ·.eval x) ≤ C₀ + 4 h(x)`，
+配 `dupP_eval`（`eval ⦃x,1⦆ = ⦃Num,Den⦆`）与 `logHeight₁_div_eq_logHeight` 得
+
+    h_x(2P) = h₁(Num/Den) = h(⦃Num,Den⦆) ≤ C₀ + 4·h(⦃x,1⦆) = C₀ + 4·h_x(P)。
+
+`y = negY x y`（2-挠点）时 `2P = 0`（`add_self_of_Y_eq`），`h_x = 0`，常数取 `max C₀ 0` 即够。
+结论 `dup_height_upper : ∃ C, 0 ≤ C ∧ ∀ P, h_x(2P) ≤ 4h_xP + C`。
+
+**系数 4 不是选的**：下界 `4h − C ≤ h(2Q)` 已把同一个 4 钉死；用 4 以外的系数会使减半论证站不住。
+
+### 37.21.3 退化支 `para_same_x`
+
+`x₁ = x₂` 时由两条曲线方程 `y² + y = x³ + x² − 2x` 得 `y₂² + y₂ = y₁² + y₁`，即
+`(y₂ − y₁)(y₂ + y₁ + 1) = 0`。于是
+
+* `y₂ = y₁`：`Q = P`，`P+Q = 2P`、`P − Q = 0`；
+* `y₂ = −y₁ − 1 = negY x₁ y₁`：`Q = −P`（`neg_some`），`P+Q = 0`、`P − Q = 2P`。
+
+两支都归结到 `h_x(2P) ≤ 4h_xP + C`，故 LHS `≤ 4h_xP + C ≤ 2h_xP + 2h_xQ + C`（用 `h_xQ = h_xP`）。
+
+### 37.21.4 全量与实体
+
+    para_all : ∃ C ≥ 0, ∀ P Q, h_x(P+Q) + h_x(P−Q) ≤ 2h_xP + 2h_xQ + C      C = max Cpara Cdup
+    heightEst : HeightEst (h_x)                                              C = Cp + |Cu|
+
+`heightEst` 的六个字段全部是定理：`nonneg`（`hx_nonneg`）、`para`（`para_all`）、
+`dup`（`exists_dup_const`）、`neg`（`hx_neg`）、`C_nonneg`。**`HeightEst.para` 从此不再是假设。**
+（`Cp := choose para_all`、`Cu := choose exists_dup_const`，`C := Cp + |Cu|` 免去 `Cu ≥ 0` 的证明。）
+
+### 37.21.5 收口：`mw_finite` 只剩弱 MW
+
+    mw_finite_of_hquot : Finite (MW389 ⧸ 2·MW389) ⟹ Module.Finite ℤ MW389
+
+链条：`exists_representatives_MW389_of_finite`（代表系，不用 `mw_finite`，无循环）
+→ `heightEst` → `mw_finite_of_height_estimates_hx`（Northcott 已实体化）。
+所以 `axiom mw_finite` 的**全部内容**现在只剩一条独立的算术输入：
+
+    #E(ℚ)/2E(ℚ) 有限（此处 #=4）           ← 2-下降 / `sel2_order_four_389` 的证书化
+
+这是可核的单点事实，不再是" Mordell–Weil 有限生成"这种整块黑箱。
+
+### 37.21.6 账
+
+* 新文件 `BSD/ParaFull.lean`（`import BSD.ParaProof` + `BSD.HeightDup`），已接 `Main.lean` 第 29–30 行。
+* `lake build BSD` 8871 jobs 绿。
+* `#print axioms` 九条（`dupP_homog`、`dupP_eval`、`dup_height_upper`、`hx_nonneg`、`hx_neg`、
+  `para_same_x`、`para_all`、`heightEst`、`mw_finite_of_hquot`）全部
+  `[propext, Classical.choice, Quot.sound]`，**零自定义公理**。
+* 待办：镜像 PC3/PC4、`python lia.py --emit-axioms .` 重跑总账（615 条预期不变，新增模块全为真定理）、推送。
