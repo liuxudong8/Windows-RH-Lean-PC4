@@ -2494,3 +2494,52 @@ Galois 上同调，这一步是本项目"新地基级"的活，不是接线。
 - 可以立即做、但价值不大的后续：把 `SelmerLayer` 里 `sha_p_descent_order` 的
   389a1 调用点改用 `sha_order_389_div`，从而在 389a1 这条线上**不再引用**该 axiom
   （账本条数不变，但依赖图更窄）。
+
+---
+
+## §37.15 仿射 `Point` 的 Northcott 实例：`hfin` 从假设变成定理
+
+**文件**：`BSD/HeightNorthcott.lean`（新，Mathlib-only，3624 jobs 独立可建）。
+`lake build BSD` = **8867 jobs** 全绿。
+
+### 证了什么（`#print axioms` 只有 `propext, Classical.choice, Quot.sound`）
+
+对任意 `W : WeierstrassCurve ℚ`：
+
+| 定理 | 内容 |
+|---|---|
+| `quadPoly_ne_zero` | `y² + (a₁x+a₃)y − (x³+a₂x²+a₄x+a₆)` 的 `coeff 2 = 1` ⟹ 非零 |
+| `equation_iff_isRoot` | `W.Equation x y ↔ (quadPoly W x).IsRoot y` |
+| `finite_y` | 固定 `x`，`{y | Equation x y}` 有限（`Polynomial.finite_setOfPred_isRoot`） |
+| `finite_eqPt` / `finite_nsPt` | 方程点 / 非奇异点按 `x`-高度的水平集有限（`ℚ` 上 `Northcott logHeight₁` 实例 + 有限纤维） |
+| `finite_points` | `{P : W.Point | logHeight₁ (x P) ≤ B}` 有限 |
+| `northcott_hx` | **`Northcott (logHeight₁ ∘ x)`** —— Mathlib `Height/Northcott.lean` 头部两条 TODO 的仿射版 |
+
+这就是"补 Mathlib 的洞"那一条：射影化的实例仍缺，但**我们实际需要的仿射版已经在了**。
+
+### 接线（`BSD/HeightDescent.lean` 追加）
+
+```lean
+theorem hfin_MW389 (B : ℝ) : {P : MW389 | hx E389 P ≤ B}.Finite
+theorem mw_finite_of_height_estimates_hx
+    (S) (hS) (E : HeightEst (hx E389)) (Cs) (hCs) (hs) : Module.Finite ℤ MW389
+```
+
+`mw_finite_of_height_estimates_hx` 的闭包同样是三条标准公理——**`hfin` 不再是假设**。
+
+### `mw_finite` 的账现在长这样
+
+```
+mw_finite  ⟸  弱 MW（hquot：E/2E 有限）
+             + 准三角  |h(P+Q) − hP − hQ| ≤ C
+             + 准倍增  4h(Q) − C ≤ h(Q+Q)
+```
+
+三条里 `hfin`（Northcott）已消灭，代表系的取整/换算全部机械化。剩下两条都是 `h = logHeight₁ ∘ x`
+上的实值不等式，且都是"差一个常数"的形态——比原来那句"有限生成"精确得多，也可独立攻。
+
+### 账务
+
+- axiom 未增未删（仍 615 条）；新增定理 9 条，全部零欠账。
+- 下一块：`tri` 与 `dup`。`dup`（`4h(Q) − C ≤ h(2Q)`）可用倍增公式的次数 4 估计；
+  `tri` 需要 bidegree (2,2)（§37.12 已定位）。两条都是纯高度估计，不再牵涉群论。

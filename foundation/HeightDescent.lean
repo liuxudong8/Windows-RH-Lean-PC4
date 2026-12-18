@@ -32,6 +32,7 @@ Northcott（`hfin`）、高度沿 2-下降严格变小（`hdesc`）。本文件�
 -/
 
 import BSD.DescentAssembly
+import BSD.HeightNorthcott
 import Mathlib.Tactic
 
 public section
@@ -135,7 +136,29 @@ theorem mw_finite_of_height_estimates
   module_finite_of_descent S (HN h) (hfin_nat E hfin) (Bn Cs E.C)
     (hdesc_nat S hS E Cs hCs hs)
 
+/-! ### `hfin` 的 Lean 实体：仿射点上的 Northcott -/
+
+/-- `HeightEst.hfin` 不再需要假设：`logHeight₁ ∘ x` 在 `MW389` 上就是 Northcott 的。 -/
+theorem hfin_MW389 (B : ℝ) :
+    {P : MW389 | HeightNorthcott.hx E389 P ≤ B}.Finite :=
+  HeightNorthcott.finite_points E389 B
+
+/-- **合成（`hfin` 自动版）**：代表系 + `HeightEst (logHeight₁ ∘ x)` + `Cs` 界
+
+    ⟹ `Module.Finite ℤ MW389`。
+
+`mw_finite` 的全部内容只剩：弱 MW（`hquot`）、准三角、准倍增。`hfin` 已由
+`BSD/HeightNorthcott.lean` 证明（零 axiom）。 -/
+theorem mw_finite_of_height_estimates_hx
+    (S : Finset MW389)
+    (hS : ∀ P : MW389, ∃ s ∈ S, ∃ Q : MW389, P = s + Q + Q)
+    (E : HeightEst (HeightNorthcott.hx E389)) (Cs : ℝ) (hCs : 0 ≤ Cs)
+    (hs : ∀ s ∈ S, HeightNorthcott.hx E389 s ≤ Cs) :
+    Module.Finite ℤ MW389 :=
+  mw_finite_of_height_estimates S hS E Cs hCs hs (fun B => hfin_MW389 B)
+
 end BSD.HeightDescent
 
 end
+
 
